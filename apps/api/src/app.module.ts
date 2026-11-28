@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmOptions } from './config/typeorm.config.js';
 import { AdminModule } from './modules/admin/admin.module.js';
+import { ApplicationsModule } from './modules/applications/applications.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CandidatesModule } from './modules/candidates/candidates.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
@@ -14,6 +15,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { LocationsModule } from './modules/locations/locations.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { SkillsModule } from './modules/skills/skills.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -41,6 +43,8 @@ import { UsersModule } from './modules/users/users.module.js';
     CvsModule,
     CompaniesModule,
     JobsModule,
+    NotificationsModule,
+    ApplicationsModule,
     SkillsModule,
     AdminModule,
   ],
