@@ -3,7 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import express from 'express';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { PUBLIC_FOLDERS, StorageService } from './modules/storage/storage.service.js';
 
 export const API_PREFIX = 'api/v1';
 
@@ -20,6 +22,13 @@ export function configureApp(app: INestApplication): INestApplication {
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
+
+  // Ảnh công khai (avatar, logo, ảnh bìa) phục vụ tại /uploads/<thư mục>/...
+  // CV KHÔNG nằm trong danh sách này → chỉ tải được qua API có kiểm tra quyền.
+  const storage = app.get(StorageService);
+  for (const folder of PUBLIC_FOLDERS) {
+    app.use(`/uploads/${folder}`, express.static(storage.publicDir(folder), { fallthrough: true, maxAge: '7d' }));
+  }
 
   const doc = new DocumentBuilder()
     .setTitle('JobNPH API')

@@ -11,10 +11,7 @@ import {
  * created_at/by, modified_at/by, deleted_at/by (xóa mềm).
  * `deletedAt` dùng @DeleteDateColumn → find() tự bỏ qua bản ghi đã xóa mềm.
  */
-export abstract class BaseAuditEntity {
-  @PrimaryGeneratedColumn('identity', { generatedIdentity: 'ALWAYS' })
-  id: number;
-
+export abstract class AuditColumns {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
@@ -32,6 +29,12 @@ export abstract class BaseAuditEntity {
 
   @Column({ name: 'deleted_by', type: 'int', nullable: true })
   deletedBy: number | null;
+}
+
+/** Bảng có khóa chính tự tăng `id` + cột audit. */
+export abstract class BaseAuditEntity extends AuditColumns {
+  @PrimaryGeneratedColumn('identity', { generatedIdentity: 'ALWAYS' })
+  id: number;
 }
 
 /** SQL dựng sẵn các cột audit để dùng trong migration viết tay. */
