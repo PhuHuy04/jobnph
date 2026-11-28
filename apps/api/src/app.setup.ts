@@ -1,0 +1,30 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+
+export const API_PREFIX = 'api/v1';
+
+/** Cấu hình dùng chung cho cả main.ts và test — để test chạy y hệt production. */
+export function configureApp(app: INestApplication): INestApplication {
+  const config = app.get(ConfigService);
+  app.setGlobalPrefix(API_PREFIX);
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(cookieParser());
+  app.enableCors({ origin: config.get<string>('APP_URL'), credentials: true });
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter());
+
+  const doc = new DocumentBuilder()
+    .setTitle('JobNPH API')
+    .setDescription('API nền tảng tuyển dụng JobNPH — dự án học tập, lấy cảm hứng từ TopCV')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, doc));
+  return app;
+}

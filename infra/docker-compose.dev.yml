@@ -1,0 +1,32 @@
+# Môi trường phát triển: chỉ chạy các dịch vụ phụ trợ (DB + mail giả).
+# API và web chạy trực tiếp bằng npm để sửa code thấy ngay.
+# Dùng: docker compose -f infra/docker-compose.dev.yml up -d
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: jobnph-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jobnph
+      POSTGRES_PASSWORD: jobnph
+      POSTGRES_DB: jobnph
+    ports:
+      - '5433:5432' # 5433 để không đụng Postgres có sẵn trên máy
+    volumes:
+      - jobnph-db:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro # tạo thêm DB jobnph_test
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U jobnph']
+      interval: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: jobnph-mailpit
+    restart: unless-stopped
+    ports:
+      - '1025:1025' # SMTP — API gửi mail vào đây
+      - '8025:8025' # Giao diện web xem mail: http://localhost:8025
+
+volumes:
+  jobnph-db:

@@ -1,0 +1,80 @@
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { QueryFailedError } from 'typeorm';
+
+type ErrorBody = { statusCode: number; error: string; message: string; details?: unknown };
+
+const DEFAULT_MESSAGES: Record<number, string> = {
+  400: 'Dữ liệu không hợp lệ',
+  401: 'Bạn cần đăng nhập',
+  403: 'Bạn không có quyền thực hiện thao tác này',
+  404: 'Không tìm thấy',
+  409: 'Xung đột dữ liệu',
+  413: 'Dữ liệu gửi lên quá lớn',
+  429: 'Bạn thao tác quá nhanh, vui lòng thử lại sau',
+};
+
+/**
+ * Bắt MỌI lỗi và trả về một định dạng thống nhất:
+ * { statusCode, error, message, details? } — message luôn bằng tiếng Việt.
+ */
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger('Exception');
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const res = host.switchToHttp().getResponse<Response>();
+    const body = this.toBody(exception);
+    if (body.statusCode >= 500) {
+      this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+    }
+    res.status(body.statusCode).json(body);
+  }
+
+  private toBody(exception: unknown): ErrorBody {
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const raw = exception.getResponse();
+      const error = HttpStatus[status] ?? 'Error';
+      if (typeof raw === 'string') {
+        return { statusCode: status, error, message: this.vi(status, raw) };
+      }
+      const r = raw as { message?: string | string[]; details?: unknown };
+      if (Array.isArray(r.message)) {
+        // Lỗi validation từ ValidationPipe: gom vào details
+        return { statusCode: status, error, message: r.message[0], details: r.message };
+      }
+      return {
+        statusCode: status,
+        error,
+        message: this.vi(status, r.message),
+        ...(r.details !== undefined ? { details: r.details } : {}),
+      };
+    }
+    if (exception instanceof QueryFailedError) {
+      const code = (exception as QueryFailedError & { driverError?: { code?: string } }).driverError
+        ?.code;
+      if (code === '23505') return { statusCode: 409, error: 'CONFLICT', message: 'Dữ liệu đã tồn tại' };
+      if (code === '23503')
+        return { statusCode: 400, error: 'BAD_REQUEST', message: 'Dữ liệu liên kết không hợp lệ' };
+      if (code === '23514')
+        return { statusCode: 400, error: 'BAD_REQUEST', message: 'Dữ liệu vi phạm ràng buộc' };
+    }
+    return { statusCode: 500, error: 'INTERNAL_SERVER_ERROR', message: 'Lỗi hệ thống' };
+  }
+
+  /** Thay các thông báo mặc định tiếng Anh của Nest (vd "Not Found") bằng tiếng Việt. */
+  private vi(status: number, msg?: string): string {
+    if (!msg || /^[A-Z][a-zA-Z ]+$/.test(msg) || msg.startsWith('Cannot ')) {
+      return DEFAULT_MESSAGES[status] ?? msg ?? 'Lỗi';
+    }
+    return msg;
+  }
+}
