@@ -60,6 +60,7 @@
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
 - Máy làm việc của Claude không tải được image Docker → test chạy trên PostgreSQL 16 cài sẵn. CI và server dùng PostgreSQL 17.
+- **Lỗi CI đầu tiên (28/11):** `.gitignore` có dòng `data/` chặn nhầm cả thư mục dữ liệu nguồn (`src/database/data/`, `src/database/seeds/data/`) → file không lên GitHub, CI báo thiếu module. Máy dev vẫn có file nên test xanh. Sửa: chỉ bỏ qua thư mục upload (`/data/`, `apps/api/data/`), và từ giờ luôn kiểm tra bằng **bản clone sạch** trước khi đẩy.
 - File `.npmrc` bật `legacy-peer-deps=true` để tránh lỗi của npm 10 khi cài Vitest.
 - Dữ liệu tỉnh/phường đặt ở `apps/api/src/database/data/` (thay vì `infra/sql/`) để được đóng gói cùng bản build. Migration viết tay, không dùng `migration:generate` — để đọc là hiểu schema.
 - Không dùng Passport: guard JWT tự viết ~40 dòng, dễ đọc và giải thích hơn. Chặn sai mật khẩu bằng bộ đếm riêng (chỉ đếm lần sai) thay vì ThrottlerGuard. `/auth/refresh` trả thêm `user` để FE khỏi gọi `/me` sau khi F5.
