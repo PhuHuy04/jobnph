@@ -54,7 +54,7 @@ export class TokenService {
    *   Trừ khi family đã bị thu hồi (đăng xuất / đổi mật khẩu / bị khóa) → không cho vượt.
    * - Token đã bị xoay từ lâu mà vẫn bị dùng: dấu hiệu bị đánh cắp → thu hồi MỌI token của user.
    */
-  async rotate(token: string, meta: Meta): Promise<{ token: string; userId: number }> {
+  async rotate(token: string, meta: Meta): Promise<{ token: string; userId: number; familyId: string }> {
     const tokenHash = sha256(token);
     const claimed = await this.repo.update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date(), revokeReason: 'ROTATED' });
     const current = await this.repo.findOne({ where: { tokenHash } });
@@ -66,7 +66,7 @@ export class TokenService {
       const sinceRevoked = Date.now() - (current.revokedAt?.getTime() ?? 0);
       if (sinceRevoked < CONCURRENT_GRACE_MS) {
         if (current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
-        return this.issueIfFamilyAlive(current.userId, current.familyId, meta);
+        return { ...(await this.issueIfFamilyAlive(current.userId, current.familyId, meta)), familyId: current.familyId };
       }
       await this.revokeAllForUser(current.userId);
       throw new ReuseDetectedError();
@@ -75,7 +75,7 @@ export class TokenService {
 
     const next = await this.issueIfFamilyAlive(current.userId, current.familyId, meta);
     await this.repo.update({ id: current.id }, { replacedById: next.rowId });
-    return { token: next.token, userId: current.userId };
+    return { token: next.token, userId: current.userId, familyId: current.familyId };
   }
 
   /**
@@ -103,8 +103,10 @@ export class TokenService {
     await this.repo.update({ tokenHash: sha256(token), revokedAt: IsNull() }, REVOKE());
   }
 
+  /** Kết thúc 1 phiên (đăng xuất) + ngắt socket realtime của đúng phiên đó. */
   async revokeFamily(familyId: string): Promise<void> {
     await this.repo.update({ familyId, revokedAt: IsNull() }, REVOKE());
+    this.realtime?.disconnectSession(familyId);
   }
 
   /** Thu hồi mọi phiên (khóa tài khoản, đặt lại mật khẩu, token bị đánh cắp) + ngắt socket realtime đang mở. */

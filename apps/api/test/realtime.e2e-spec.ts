@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { UserRole } from '../src/common/enums.js';
+import { JwtService } from '@nestjs/jwt';
+import { MailService } from '../src/modules/mail/mail.service.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
+import { DEFAULT_PASSWORD } from './utils/factories.js';
 import { bearer, registerAndLogin, type LoggedIn } from './utils/auth.js';
 import { resetDb } from './utils/db.js';
 import { pdfBuffer } from './utils/fixtures.js';
@@ -115,5 +118,38 @@ describe('Thông báo realtime (Socket.IO)', () => {
     await waitReady(s);
     expect((await http().post(`/api/v1/admin/users/${u.user.id}/lock`).set(bearer(admin.accessToken)).send({ reason: 'Vi phạm' })).status).toBe(200);
     await until(() => s.disconnected);
+  });
+
+  it('[review #1] đăng xuất ở tab A → socket của CÙNG phiên bị ngắt; phiên khác (máy khác) vẫn giữ', async () => {
+    const u = await registerAndLogin(app, UserRole.CANDIDATE);
+    const other = await http().post('/api/v1/auth/login').send({ email: u.user.email, password: DEFAULT_PASSWORD }); // phiên thứ 2
+    const sA = await open(u.accessToken);
+    const sB = await open(other.body.accessToken);
+    await Promise.all([waitReady(sA), waitReady(sB)]);
+    expect((await http().post('/api/v1/auth/logout').set('Cookie', u.refreshCookie)).status).toBe(204);
+    await until(() => sA.disconnected);
+    await sleep(200);
+    expect(sB.connected).toBe(true);
+  });
+
+  it('[review #1] đặt lại mật khẩu → mọi socket bị ngắt', async () => {
+    const u = await registerAndLogin(app, UserRole.CANDIDATE);
+    const s = await open(u.accessToken);
+    await waitReady(s);
+    const mail = app.get(MailService);
+    mail.outbox.length = 0;
+    await http().post('/api/v1/auth/forgot-password').send({ email: u.user.email });
+    const token = mail.outbox.at(-1)!.html.match(/token=([A-Za-z0-9_-]+)/)![1];
+    expect((await http().post('/api/v1/auth/reset-password').send({ token, newPassword: 'MoiMoi123' })).status).toBe(204);
+    await until(() => s.disconnected);
+  });
+
+  it('[review #1] socket tự ngắt khi access token hết hạn (client phải kết nối lại bằng token mới)', async () => {
+    const u = await registerAndLogin(app, UserRole.CANDIDATE);
+    const jwt = app.get(JwtService);
+    const shortLived = await jwt.signAsync({ sub: u.user.id, role: 'CANDIDATE' }, { expiresIn: 1 });
+    const s = await open(shortLived);
+    await waitReady(s);
+    await until(() => s.disconnected, 3000);
   });
 });
