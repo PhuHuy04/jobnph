@@ -17,3 +17,10 @@ afterEach(() => {
   useAuthStore.setState({ status: 'unknown', accessToken: null, user: null });
 });
 afterAll(() => server.close());
+
+// jsdom chưa có Pointer Capture (sonner dùng khi bấm nút trong toast, @dnd-kit dùng khi kéo thả).
+if (typeof Element !== 'undefined' && !Element.prototype.setPointerCapture) {
+  Element.prototype.setPointerCapture = () => {};
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+}
