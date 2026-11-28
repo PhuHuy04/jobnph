@@ -7,6 +7,7 @@ import { Companies1732770500000 } from './1732770500000-Companies.js';
 import { Jobs1732770600000 } from './1732770600000-Jobs.js';
 import { ApplicationsNotifications1732770700000 } from './1732770700000-ApplicationsNotifications.js';
 import { SavedJobs1732770800000 } from './1732770800000-SavedJobs.js';
+import { RefreshRevokeReason1732770900000 } from './1732770900000-RefreshRevokeReason.js';
 
 // Danh sách migration theo thứ tự thời gian (ESM không quét thư mục bằng glob được).
 export const migrations: Function[] = [
@@ -19,4 +20,5 @@ export const migrations: Function[] = [
   Jobs1732770600000,
   ApplicationsNotifications1732770700000,
   SavedJobs1732770800000,
+  RefreshRevokeReason1732770900000,
 ];

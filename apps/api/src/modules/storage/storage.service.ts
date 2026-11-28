@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, extname, isAbsolute, join, resolve, sep } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { detectFileKind, IMAGE_KINDS, MB } from './file-type.js';
 
 export type StorageFolder = 'cv' | 'cv-snapshot' | 'avatar' | 'logo' | 'cover';
@@ -15,7 +15,9 @@ export class StorageService {
 
   constructor(config: ConfigService) {
     const dir = config.get<string>('UPLOAD_DIR', './data/uploads');
-    this.root = isAbsolute(dir) ? dir : resolve(process.cwd(), dir);
+    // resolve() luôn chuẩn hóa: bỏ dấu / ở cuối, gộp // và ../ → phép kiểm tra `root + sep` bên dưới mới đúng
+    // (trước đây UPLOAD_DIR=/data/uploads/ làm MỌI thao tác file bị từ chối)
+    this.root = resolve(process.cwd(), dir);
   }
 
   /** Lưu buffer, trả về "key" dạng `folder/yyyy/mm/uuid.ext` (đường dẫn tương đối). */

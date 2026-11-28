@@ -8,7 +8,7 @@
 | Kế hoạch | Nội dung | Trạng thái |
 |---|---|---|
 | KH1 | Backend lõi (Lớp 1) | ✅ Xong (28/11) — 208 test, coverage 96% |
-| KH2 | Frontend lõi (Lớp 1) | ⏭️ Tiếp theo |
+| KH2 | Frontend lõi (Lớp 1) | ✅ Xong (28/11) — 205 unit · 25 contract · 7 E2E |
 | KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ⬜ |
 | KH4 | Docker prod, CI/CD, deploy Oracle + HTTPS | ⬜ |
 
@@ -28,6 +28,23 @@
 | 10 | Lưu việc làm, quản trị người dùng | ✅ | e2e 11/11 |
 | 11 | Seed dữ liệu demo, README | ✅ | e2e 5/5 · seed demo 3,2 giây |
 | 12 | CI, rà soát cuối KH1 | ✅ | unit 57/57 · e2e 139/139 · coverage 96% dòng |
+
+## KH2 — Frontend lõi
+
+| # | Task | Trạng thái | Test |
+|---|---|---|---|
+| 1 | Backend: refresh trùng, lý do thu hồi token, `mine/job-ids` | ✅ | e2e backend 152/152 |
+| 2 | Khung `apps/web` (Vite, React 19, Tailwind 4, Vitest/MSW) | ✅ | 1/1 |
+| 3 | Lớp API: Zod schema, axios tự làm mới phiên, auth store | ✅ | 12/12 |
+| 4 | Bộ component UI, định dạng lương/ngày giờ VN | ✅ | 36/36 |
+| 5 | Router, layout 3 khu, khôi phục phiên, chặn theo vai trò | ✅ | 58/58 |
+| 6 | Đăng nhập, đăng ký, quên/đặt lại mật khẩu, xác minh email | ✅ | 90/90 |
+| 7 | Trang chủ, tìm việc, chi tiết tin, công ty | ✅ | 108/108 |
+| 8 | Khu ứng viên | ✅ | 134/134 |
+| 9 | Khu nhà tuyển dụng | ✅ | 198/198 |
+| 10 | Khu admin | ✅ | 205/205 |
+| 11 | Contract test + 5 luồng E2E Playwright | ✅ | contract 25/25 · E2E 7/7 (×3 lần liên tiếp) |
+| 12 | CI web, tài liệu học 09–11, rà soát cuối | ✅ | bản clone sạch: tất cả xanh |
 
 ---
 
@@ -51,11 +68,31 @@
   3. Một số thông báo lỗi còn tiếng Anh → mọi thông báo đều tiếng Việt.
   4. Quên mật khẩu không giới hạn → tối đa 3 mail/15 phút/email, 10/15 phút/IP; gửi lại mail xác minh tối đa 5 lần/giờ.
 
+### KH2 — Frontend lõi (28/11)
+- **Trang công khai:** trang chủ (tìm kiếm, việc mới, ngành nghề, công ty nổi bật), tìm việc (7 bộ lọc + sắp xếp nằm trong URL, gõ không dấu), chi tiết tin (khung công ty, tin liên quan, nút ứng tuyển theo vai trò), danh sách và trang công ty.
+- **Tài khoản:** đăng nhập (chống open redirect), đăng ký 2 vai trò (tự đăng nhập), quên/đặt lại mật khẩu, xác minh email từ link trong mail, banner nhắc xác minh.
+- **Ứng viên:** hồ sơ + avatar + tỉnh/phường, quản lý CV (upload PDF, đổi tên, mặc định, xóa, xem), ứng tuyển, việc đã ứng tuyển + dòng thời gian + rút hồ sơ, việc đã lưu, thông báo.
+- **Nhà tuyển dụng:** tạo/sửa công ty (địa chỉ, logo, ảnh bìa, trạng thái duyệt), tin tuyển dụng (soạn bằng TipTap, gửi duyệt, đóng, nhân bản, xóa nháp, cảnh báo "tin sẽ về chờ duyệt"), ứng viên theo tin (đếm theo trạng thái), chi tiết hồ sơ (xem CV, chuyển trạng thái đúng máy trạng thái, ghi chú).
+- **Admin:** duyệt/từ chối công ty, duyệt/từ chối tin, khóa/mở khóa người dùng, ngành nghề (cây 2 cấp), kỹ năng.
+- **Nối với backend được chứng minh bằng test:**
+  - Contract test parse response thật bằng schema FE.
+  - Test import thẳng máy trạng thái của backend để so với nút của FE.
+  - Test mọi link backend sinh ra đều khớp route.
+  - 5 luồng E2E trên Chrome thật, có email thật qua SMTP giả.
+- **CI:** `web-ci.yml` (unit → contract → E2E).
+- **Rà soát cuối KH2:** reviewer độc lập: 0 lỗi nghiêm trọng, kết luận "sẵn sàng sau khi sửa". Đã sửa 6 lỗi, mỗi lỗi có test đỏ trước, xanh sau:
+  1. Đăng xuất chưa chấm dứt token "anh em" sinh trong cửa sổ 20 giây → đăng xuất thu hồi cả family.
+  2. Phiên kết thúc không qua nút đăng xuất (bị khóa, đổi mật khẩu) → cache của người trước còn lại → cache tự xóa khi đổi người.
+  3. `?redirect=` chứa ký tự tab lọt kiểm tra → chặn ký tự điều khiển.
+  4. Tin nháp có hạn nộp cũ: FE cho qua, BE từ chối → FE kiểm tra như BE.
+  5. Mở hồ sơ ứng viên xong, danh sách vẫn ghi "Đã nộp" → tự làm mới; đổi trạng thái gặp 409 thì tải lại hồ sơ.
+  6. Máy chủ tạm lỗi lúc làm mới phiên → bị đăng xuất, mất nội dung đang soạn → chỉ đăng xuất khi server trả 401/403.
+
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Kế hoạch 2 — Frontend lõi**: dựng React app, trang công khai (trang chủ, tìm việc, chi tiết tin, công ty), đăng nhập/đăng ký, khu vực ứng viên, nhà tuyển dụng, admin.
+- **Kế hoạch 3 — Lớp 2:** thông báo realtime (Socket.IO), lịch phỏng vấn, đánh giá công ty, theo dõi công ty, dashboard thống kê, tạo CV online + xuất PDF.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
@@ -70,7 +107,24 @@
 - Thêm cột `users.locked_reason` để lưu lý do khóa tài khoản.
 - Dữ liệu seed dùng chung 10 file CV mẫu (tạo bằng code, không cần thư viện PDF) thay vì 1 file cho mỗi CV — nhanh và gọn ổ đĩa.
 
+- **KH2 — lỗi thật bắt được khi nối FE ↔ BE** (đều có test tái hiện):
+  1. `UPLOAD_DIR` có dấu `/` ở cuối làm **mọi** upload bị từ chối → chuẩn hóa bằng `resolve()`.
+  2. F5 liên tục / 2 tab cùng làm mới phiên → bị đăng xuất → đổi sang "reuse interval" 20 giây (cấp token mới cùng family; đã đăng xuất thì vẫn 401). Thêm cột `refresh_tokens.revoke_reason`. Cập nhật spec §9.
+  3. Ô "Ngành nghề" trống khi sửa tin (option tải sau) → ô có kiểm soát.
+  4. Sửa tin gửi lại mô tả TipTap đã chuẩn hóa → tin đang đăng bị về chờ duyệt oan → chỉ gửi trường đã đổi.
+- KH2: component kiểu shadcn được viết tay (registry shadcn bị chặn ở môi trường làm bài); code nằm trong `apps/web/src/components/ui/`.
+- KH2: thông báo ở Lớp 1 hỏi lại server mỗi 60 giây; Lớp 2 thay bằng Socket.IO.
+
 ## 🗂️ Việc nhỏ để sau (reviewer gợi ý, chưa ảnh hưởng người dùng)
+**Từ rà soát KH2:**
+- Giới hạn số token cấp lại trong cửa sổ 20 giây cho 1 token cha (đăng xuất đã thu hồi cả family nên rủi ro thấp).
+- URL tìm việc có id lớn hơn 2.147.483.647 → API trả 500 (trang hiện "Thử lại", không spam request) → chặn ở FE và thêm `@Max` ở BE.
+- Ô từ khóa không đổi theo khi bấm Back/Forward.
+- Contract test: vài chỗ chỉ kiểm item khi danh sách có dữ liệu → nên bắt buộc có dữ liệu.
+- E2E: `retries: 1` trên CI không khôi phục được dữ liệu dùng chung → nên đặt 0.
+- RichText: ép `rel="noopener noreferrer"` cho link có `target`.
+
+**Từ rà soát KH1:**
 - Kiểm tra lại tin còn nhận hồ sơ bên trong transaction ứng tuyển (khóa dòng tin) — tránh trường hợp tin vừa đóng đúng lúc có người nộp.
 - Dọn bộ đếm đăng nhập sai trong bộ nhớ định kỳ.
 - `trust proxy` bật theo biến môi trường (khi chạy không có Nginx phía trước).

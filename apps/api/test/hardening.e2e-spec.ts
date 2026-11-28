@@ -69,17 +69,40 @@ describe('Gia cố sau review (e2e)', () => {
   });
 
   describe('Refresh token đồng thời', () => {
-    it('2 lần refresh cùng lúc bằng 1 cookie → đúng 1 thành công, phiên vẫn dùng tiếp được', async () => {
+    it('2 lần refresh cùng lúc bằng 1 cookie (2 tab) → CẢ HAI thành công, cả 2 cookie mới đều dùng tiếp được', async () => {
       const u = await registerAndLogin(app, UserRole.CANDIDATE);
       const [a, b] = await Promise.all([
         http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie),
         http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie),
       ]);
-      const ok = [a, b].filter((r) => r.status === 200);
-      expect(ok).toHaveLength(1);
-      expect([a, b].map((r) => r.status).sort((x, y) => x - y)).toEqual([200, 401]);
-      const next = await http().post('/api/v1/auth/refresh').set('Cookie', refreshCookieOf(ok[0]));
-      expect(next.status).toBe(200);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      for (const r of [a, b]) {
+        expect((await http().post('/api/v1/auth/refresh').set('Cookie', refreshCookieOf(r))).status).toBe(200);
+      }
+    });
+
+    it('response làm mới bị mất (F5 liên tục, mạng chập) → dùng lại cookie cũ trong 20 giây vẫn giữ phiên', async () => {
+      const u = await registerAndLogin(app, UserRole.CANDIDATE);
+      expect((await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie)).status).toBe(200); // trình duyệt không nhận được response này
+      const retry = await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie);
+      expect(retry.status).toBe(200);
+      expect(retry.body.accessToken).toEqual(expect.any(String));
+    });
+
+    it('đã đăng xuất mà phát lại cookie cũ vừa xoay (trong 20 giây) → 401, không vượt được đăng xuất', async () => {
+      const u = await registerAndLogin(app, UserRole.CANDIDATE);
+      const r1 = await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie);
+      expect((await http().post('/api/v1/auth/logout').set('Cookie', refreshCookieOf(r1))).status).toBe(204);
+      expect((await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie)).status).toBe(401);
+    });
+
+    it('token "anh em" sinh ra trong 20 giây cũng chết khi đăng xuất (không có phiên nào sống sót qua đăng xuất)', async () => {
+      const u = await registerAndLogin(app, UserRole.CANDIDATE);
+      const t2 = await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie); // trình duyệt của chủ
+      const t3 = await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie); // kẻ cầm token cũ, trong 20 giây
+      expect([t2.status, t3.status]).toEqual([200, 200]);
+      expect((await http().post('/api/v1/auth/logout').set('Cookie', refreshCookieOf(t2))).status).toBe(204);
+      expect((await http().post('/api/v1/auth/refresh').set('Cookie', refreshCookieOf(t3))).status).toBe(401);
     });
 
     it('dùng lại token cũ (ngoài cửa sổ đồng thời) → thu hồi MỌI phiên của user (cả thiết bị khác)', async () => {

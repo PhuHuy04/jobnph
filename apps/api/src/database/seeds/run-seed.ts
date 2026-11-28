@@ -10,7 +10,12 @@ import { bcryptRounds } from '../../common/utils/hash.js';
 import { runBigSeed } from './big.seed.js';
 import { runDemoSeed } from './demo.seed.js';
 
-process.loadEnvFile?.('.env');
+// Đọc .env nếu có (dev). CI/production truyền biến môi trường trực tiếp, không có file → bỏ qua.
+try {
+  process.loadEnvFile?.('.env');
+} catch {
+  /* không có .env */
+}
 const cmd = process.argv[2];
 const ds = createDataSource();
 await ds.initialize();

@@ -1,0 +1,19 @@
+import * as matchers from '@testing-library/jest-dom/matchers';
+import { cleanup } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, expect } from 'vitest';
+import { server } from './msw/server';
+import { useAuthStore } from '@/stores/auth-store';
+
+// Đăng ký matcher DOM (toBeInTheDocument, toHaveAttribute…) vào đúng bản vitest của apps/web.
+// (Không dùng '@testing-library/jest-dom/vitest' vì nó tìm 'vitest' ở thư mục gốc = bản của apps/api.)
+expect.extend(matchers);
+
+// Request nào chưa khai báo handler → test đỏ (không âm thầm gọi mạng thật)
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  // store đăng nhập là biến toàn cục → trả về trạng thái ban đầu để test không ảnh hưởng nhau
+  useAuthStore.setState({ status: 'unknown', accessToken: null, user: null });
+});
+afterAll(() => server.close());

@@ -24,6 +24,10 @@ export class RefreshToken {
   @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
   revokedAt: Date | null;
 
+  /** ROTATED = bị thay khi làm mới phiên; REVOKED = đăng xuất / thu hồi. */
+  @Column({ name: 'revoke_reason', type: 'text', nullable: true })
+  revokeReason: 'ROTATED' | 'REVOKED' | null;
+
   @Column({ name: 'replaced_by_id', type: 'int', nullable: true })
   replacedById: number | null;
 

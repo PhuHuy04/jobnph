@@ -62,9 +62,61 @@ Coverage cao không có nghĩa là không có lỗi — nó chỉ cho biết dò
 
 Bất kỳ bước nào lỗi → commit bị đánh dấu ❌, và (Kế hoạch 4) sẽ **không deploy**.
 
+## 7. Test frontend (Kế hoạch 2) — 3 tầng
+
+```mermaid
+flowchart LR
+  U["Unit (Vitest + Testing Library + MSW)<br/>~200 test · 5 giây"] --> C["Contract (Vitest node + API thật)<br/>25 test · Zod schema ↔ JSON thật"]
+  C --> E["E2E (Playwright + Chrome thật)<br/>5 luồng · email thật qua SMTP giả"]
+```
+
+### Unit — `apps/web/src/**/*.test.ts(x)`
+- **MSW** chặn request ở tầng mạng và trả dữ liệu giả, nên component chạy y như thật: axios gửi request thật, chỉ có server là giả. Request nào chưa khai báo → test đỏ (`onUnhandledFrame: 'error'`), không âm thầm gọi mạng.
+- Ví dụ đáng xem:
+  - `api/client.test.ts`: 3 request cùng 401 → chỉ 1 lần refresh.
+  - `lib/job-filters.test.ts`: URL bị sửa tay `?page=abc&level=XYZ` không làm vỡ trang.
+  - `lib/validation.employer.test.ts`: hạn nộp 90 ngày được, 91 ngày không, theo giờ VN.
+  - `features/employer/job-form.test.tsx`: giả đồng hồ 00:30 giờ VN.
+
+### Test hợp đồng với code backend — `*.contract.test.ts`
+`lib/application-status.contract.test.ts` **import thẳng** `canTransitionApplication` của backend rồi so mọi cặp trạng thái với hàm hiển thị nút của FE. FE không thể hiện nút mà backend sẽ từ chối. Thử sửa luật FE sai một chỗ: test đỏ ngay, chỉ đúng trạng thái lệch.
+
+### Contract với API thật — `apps/web/contract/contract.test.ts`
+Gọi **mọi endpoint GET** FE dùng trên API đang chạy (dữ liệu demo), rồi `parse` bằng chính Zod schema của FE.
+```bash
+npm run test:contract -w apps/web        # cần API chạy ở cổng 3000 với dữ liệu demo
+```
+
+### E2E — `apps/web/e2e/*.spec.ts`
+```bash
+npm run e2e -w apps/web                  # tự: build API → DB jobnph_e2e mới → seed → bật SMTP giả + API + web → chạy
+PW_EXECUTABLE_PATH=/usr/bin/google-chrome npm run e2e -w apps/web   # dùng Chrome có sẵn trên máy
+```
+| Luồng | File |
+|---|---|
+| Đăng ký → bấm link xác minh trong email → tải CV → tìm "ke toan" → ứng tuyển → theo dõi | `candidate-flow.spec.ts` |
+| NTD tạo công ty → admin xác minh → đăng tin → admin duyệt → khách tìm thấy | `employer-admin-flow.spec.ts` |
+| NTD mở hồ sơ (tự thành "đã xem") → "Phù hợp" → ứng viên thấy thông báo, bấm tới đúng hồ sơ | `application-status-flow.spec.ts` |
+| Admin khóa → phiên đang mở bị thu hồi, không đăng nhập được → mở khóa | `admin-lock-flow.spec.ts` |
+| F5 liên tục, 2 tab cùng làm mới vẫn giữ phiên; đăng xuất; open redirect; quên mật khẩu qua email | `session.spec.ts` |
+
+**Email thật trong test:** `e2e/fake-smtp.mjs` là một máy chủ SMTP nhỏ. API gửi mail thật tới nó, nó giải mã và lưu JSON, rồi test đọc link `/xac-minh-email?token=…` để bấm.
+
+### Lỗi thật mà E2E bắt được (test đơn vị không bắt được)
+1. **`UPLOAD_DIR` có dấu `/` ở cuối** làm mọi upload bị từ chối: backend so `root + '/'` với `…/uploads//`. Sửa bằng `resolve()` và thêm `storage.service.spec.ts`.
+2. **F5 liên tục bị đăng xuất**: response làm mới bị hủy giữa chừng, trình duyệt không nhận cookie mới. Sửa bằng "reuse interval" 20 giây (xem `03-xac-thuc-jwt-refresh.md`).
+3. **Ô Ngành nghề trống khi sửa tin** (select nhận giá trị trước khi option tải xong). Bắt được khi chạy thử trên Chrome, có test tái hiện (xem `11-form-va-validation.md`).
+
+### CI — `.github/workflows/web-ci.yml`
+- Job `unit`: lint → kiểu → unit → build.
+- Job `e2e`: Postgres 17 → seed → bật API → contract test → Playwright. Khi đỏ, lưu báo cáo, trace và video làm artifact.
+
 ## Câu hỏi thầy có thể hỏi
 - *Sao test e2e dùng DB thật mà không mock?* → Nhiều luật nằm ngay trong DB (UNIQUE, CHECK, khóa ngoại, transaction). Mock DB thì không kiểm tra được chúng.
 - *Test chạy chậm thì sao?* → Unit test chạy dưới 1 giây; e2e khoảng 30 giây — chấp nhận được vì đổi lại độ tin cậy cao.
 
 ## Bài tập nhỏ
 Viết test e2e: NTD đổi trạng thái hồ sơ sang `INTERVIEW` kèm ghi chú "Phỏng vấn 9h sáng thứ 2" → thông báo của ứng viên chứa đúng ghi chú đó.
+
+
+Bài tập frontend: thêm vào `e2e/candidate-flow.spec.ts` bước "Rút hồ sơ" ở cuối và kiểm tra trạng thái "Đã rút"; sau đó thử nộp lại tin đó và kiểm tra nút "Đã ứng tuyển".

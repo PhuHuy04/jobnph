@@ -9,3 +9,8 @@ apps/api/data/
 *.log
 .superpowers/
 .DS_Store
+*.tsbuildinfo
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/e2e/.mail/
+apps/web/e2e/.uploads/

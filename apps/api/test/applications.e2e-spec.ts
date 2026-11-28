@@ -244,4 +244,21 @@ describe('Ứng tuyển (e2e)', () => {
     const [{ n }] = await ds.query(`SELECT count(*)::int AS n FROM application_status_history WHERE application_id = $1`, [a.body.id]);
     expect(n).toBe(2);
   });
+  it('GET /applications/mine/job-ids → id các tin đã nộp, kể cả hồ sơ đã rút', async () => {
+    const c = await newCandidate();
+    const jobA = await newJob();
+    const jobB = await newJob();
+    await newJob(); // tin không nộp
+    await apply(c, jobA.id);
+    const b = await apply(c, jobB.id);
+    await http().post(`/api/v1/applications/mine/${b.body.id}/withdraw`).set(bearer(c.accessToken));
+    const res = await http().get('/api/v1/applications/mine/job-ids').set(bearer(c.accessToken));
+    expect(res.status).toBe(200);
+    expect([...res.body].sort((x: number, y: number) => x - y)).toEqual([jobA.id, jobB.id].sort((x, y) => x - y));
+  });
+
+  it('GET /applications/mine/job-ids: NTD → 403, khách → 401', async () => {
+    expect((await http().get('/api/v1/applications/mine/job-ids').set(bearer(emp.accessToken))).status).toBe(403);
+    expect((await http().get('/api/v1/applications/mine/job-ids')).status).toBe(401);
+  });
 });

@@ -1,6 +1,5 @@
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import {
-  ConcurrentRefreshError,
   InvalidRefreshTokenError,
   ReuseDetectedError,
   TokenService,
@@ -38,6 +37,9 @@ class FakeRepo {
     }
     return { affected };
   }
+  async existsBy(where: Partial<Record<keyof RefreshToken, unknown>>) {
+    return this.rows.some((r) => Object.entries(where).every(([k, v]) => (r as unknown as Record<string, unknown>)[k] === v));
+  }
 }
 
 describe('TokenService', () => {
@@ -65,11 +67,31 @@ describe('TokenService', () => {
     expect(repo.rows[1].familyId).toBe(repo.rows[0].familyId);
   });
 
-  it('gửi lại token vừa xoay (< 20 giây, do đồng thời) → ConcurrentRefreshError, phiên vẫn còn', async () => {
+  it('dùng lại token vừa xoay (< 20 giây: nhiều tab cùng làm mới, hoặc response bị mất) → cấp token MỚI cùng family, không đăng xuất', async () => {
     const first = await service.issue(7, meta);
     const second = await service.rotate(first.token, meta);
-    await expect(service.rotate(first.token, meta)).rejects.toBeInstanceOf(ConcurrentRefreshError);
+    const again = await service.rotate(first.token, meta); // trình duyệt chưa kịp nhận cookie mới
+    expect(again.userId).toBe(7);
+    expect(again.token).not.toBe(second.token);
+    expect(repo.rows.at(-1)!.familyId).toBe(repo.rows[0].familyId);
+    // cả 2 token mới đều làm mới tiếp được
     await expect(service.rotate(second.token, meta)).resolves.toMatchObject({ userId: 7 });
+    await expect(service.rotate(again.token, meta)).resolves.toMatchObject({ userId: 7 });
+  });
+
+  it('đã đăng xuất (family bị thu hồi) mà phát lại token cũ vừa xoay trong 20 giây → InvalidRefreshTokenError', async () => {
+    const first = await service.issue(7, meta);
+    const second = await service.rotate(first.token, meta);
+    await service.revoke(second.token); // đăng xuất
+    await expect(service.rotate(first.token, meta)).rejects.toBeInstanceOf(InvalidRefreshTokenError);
+  });
+
+  it('đăng xuất bằng 1 token thu hồi CẢ family (kể cả token anh em sinh trong 20 giây)', async () => {
+    const first = await service.issue(7, meta);
+    const second = await service.rotate(first.token, meta);
+    const sibling = await service.rotate(first.token, meta);
+    await service.revokeFamilyOf(second.token);
+    await expect(service.rotate(sibling.token, meta)).rejects.toBeInstanceOf(InvalidRefreshTokenError);
   });
 
   it('dùng lại token đã xoay từ lâu → ReuseDetectedError và thu hồi MỌI token của user', async () => {

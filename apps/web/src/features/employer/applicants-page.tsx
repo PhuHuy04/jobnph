@@ -1,0 +1,87 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ArrowLeft } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { getApplicants, getEmployerJob } from '@/api/endpoints/employer';
+import { qk } from '@/api/query-keys';
+import { ApplicationStatus } from '@/api/schemas/enums';
+import { ApplicationStatusBadge } from '@/components/shared/status-badge';
+import { PageTitle } from '@/components/ui/card';
+import { Pagination } from '@/components/ui/pagination';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { FilterTabs } from '@/components/ui/tabs';
+import { formatDate } from '@/lib/format';
+import { labels } from '@/lib/labels';
+
+/** Ứng viên theo 1 tin: tab trạng thái có số đếm (meta.statusCounts do backend tính bằng GROUP BY). */
+export function ApplicantsPage() {
+  const jobId = Number(useParams().id);
+  const [sp, setSp] = useSearchParams();
+  const status = ApplicationStatus.safeParse(sp.get('status')).data;
+  const page = Math.max(1, Number(sp.get('page')) || 1);
+  const params = { status, page, limit: 20 };
+  const job = useQuery({ queryKey: qk.employer.job(jobId), queryFn: () => getEmployerJob(jobId) });
+  const query = useQuery({ queryKey: qk.employer.applicants(jobId, params), queryFn: () => getApplicants(jobId, params), placeholderData: keepPreviousData });
+
+  const counts = query.data?.meta.statusCounts ?? {};
+  const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+  const tabs = [
+    { value: '', label: 'Tất cả', count: total },
+    ...ApplicationStatus.options.map((s) => ({ value: s, label: labels.applicationStatus[s], count: counts[s] ?? 0 })),
+  ];
+  const go = (next: { status?: string; page?: number }) => {
+    const out = new URLSearchParams();
+    if (next.status) out.set('status', next.status);
+    if (next.page && next.page > 1) out.set('page', String(next.page));
+    setSp(out);
+  };
+
+  return (
+    <div>
+      <Link to={`/nha-tuyen-dung/tin-tuyen-dung/${jobId}`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-brand-700">
+        <ArrowLeft className="size-4" /> Về tin tuyển dụng
+      </Link>
+      <PageTitle title="Ứng viên" description={job.data?.title} />
+      <FilterTabs tabs={tabs} value={status ?? ''} onChange={(v) => go({ status: v })} className="mb-4" />
+      {query.isPending ? (
+        <LoadingState rows={4} />
+      ) : query.isError ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : query.data.items.length === 0 ? (
+        <EmptyState title={status ? 'Không có hồ sơ ở trạng thái này' : 'Chưa có ứng viên nào ứng tuyển'} />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
+                <tr>
+                  <th className="px-4 py-3">Ứng viên</th>
+                  <th className="px-4 py-3">Kinh nghiệm</th>
+                  <th className="px-4 py-3">CV</th>
+                  <th className="px-4 py-3">Ngày nộp</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {query.data.items.map((a) => (
+                  <tr key={a.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <Link to={`/nha-tuyen-dung/ho-so/${a.id}`} className="font-medium text-slate-900 hover:text-brand-700">{a.fullName}</Link>
+                      <p className="text-xs text-slate-500">{a.headline ?? a.email}</p>
+                    </td>
+                    <td className="px-4 py-3">{a.yearsExp != null ? `${a.yearsExp} năm` : '—'}</td>
+                    <td className="px-4 py-3">{a.cvTitle}</td>
+                    <td className="px-4 py-3">{formatDate(a.createdAt)}</td>
+                    <td className="px-4 py-3"><ApplicationStatusBadge status={a.status} /></td>
+                    <td className="max-w-48 truncate px-4 py-3 text-slate-500">{a.employerNote ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination className="mt-6" page={page} totalPages={query.data.meta.totalPages} onChange={(p) => go({ status, page: p })} />
+        </>
+      )}
+    </div>
+  );
+}

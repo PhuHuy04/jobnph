@@ -20,7 +20,7 @@ import { UsersService } from '../users/users.service.js';
 import { RegisterDto } from './dto/auth.dto.js';
 import { EmailToken } from './entities/email-token.entity.js';
 import { LoginAttemptsService } from './login-attempts.service.js';
-import { ConcurrentRefreshError, InvalidRefreshTokenError, ReuseDetectedError, TokenService } from './token.service.js';
+import { InvalidRefreshTokenError, ReuseDetectedError, TokenService } from './token.service.js';
 import { RateLimiter } from '../../common/utils/rate-limiter.js';
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -130,7 +130,7 @@ export class AuthService {
         user: this.toPublic(user),
       };
     } catch (e) {
-      if (e instanceof InvalidRefreshTokenError || e instanceof ReuseDetectedError || e instanceof ConcurrentRefreshError) {
+      if (e instanceof InvalidRefreshTokenError || e instanceof ReuseDetectedError) {
         throw new UnauthorizedException('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại');
       }
       throw e;
@@ -138,7 +138,7 @@ export class AuthService {
   }
 
   async logout(token: string | undefined) {
-    if (token) await this.tokens.revoke(token);
+    if (token) await this.tokens.revokeFamilyOf(token); // cả family: không phiên "anh em" nào sống sót
   }
 
   async me(userId: number) {

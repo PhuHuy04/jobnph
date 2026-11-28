@@ -28,20 +28,30 @@ flowchart LR
 ```
 jobnph/
 ├── apps/api/        NestJS (backend)
-├── apps/web/        React (frontend) — Kế hoạch 2
+├── apps/web/        React (frontend)
 ├── infra/           Docker Compose, Nginx, script
 ├── docs/learn/      Tài liệu học (bạn đang đọc)
 ├── docs/superpowers Thiết kế (specs) và kế hoạch (plans)
 └── docs/PROGRESS.md Tiến độ
 ```
 
-## Chạy thử ở máy bạn (backend)
+## Chạy thử ở máy bạn
 ```bash
 docker compose -f infra/docker-compose.dev.yml up -d   # Postgres 17 + Mailpit
 npm install                                            # ở thư mục gốc
 cp apps/api/.env.example apps/api/.env
-npm run start:dev -w apps/api                          # http://localhost:3000/docs
+npm run seed:demo -w apps/api                          # dữ liệu demo
+npm run start:dev -w apps/api                          # API: http://localhost:3000/docs
+npm run dev -w apps/web                                # Web: http://localhost:5173
 ```
+
+## Đọc theo thứ tự nào?
+| Phần | Tài liệu |
+|---|---|
+| Database, index | `01-database-va-index` |
+| Backend | `02-nestjs-cau-truc` → `03-xac-thuc-jwt-refresh` → `04-phan-quyen` → `05-tin-tuyen-dung-va-tim-kiem` → `06-ung-tuyen-va-transaction` → `07-upload-file` |
+| Frontend | `09-frontend-cau-truc` → `10-tanstack-query-zustand` → `11-form-va-validation` |
+| Test (cả 2 phía) | `13-test` |
 
 ## Một request đi qua những đâu? (ví dụ `GET /api/v1/health`)
 1. Trình duyệt gửi HTTP request tới cổng 3000.
