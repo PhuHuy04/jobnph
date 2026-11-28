@@ -9,3 +9,4 @@ apps/api/data/
 *.log
 .superpowers/
 .DS_Store
+*.tsbuildinfo
