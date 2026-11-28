@@ -1,6 +1,7 @@
 import * as D from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { getErrorMessage } from '@/api/errors';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
 
@@ -56,11 +57,15 @@ type ConfirmProps = {
 /** Hộp xác nhận trước thao tác khó hoàn tác (xóa, đóng tin, rút hồ sơ…). */
 export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = 'Xác nhận', danger, onConfirm }: ConfirmProps) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const run = async () => {
     setBusy(true);
+    setError(null);
     try {
       await onConfirm();
       onOpenChange(false);
+    } catch (e) {
+      setError(getErrorMessage(e)); // lỗi hiện ngay trong hộp thoại, không đóng
     } finally {
       setBusy(false);
     }
@@ -81,6 +86,12 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
           </Button>
         </>
       }
-    />
+    >
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </Dialog>
   );
 }
