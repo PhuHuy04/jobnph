@@ -175,3 +175,14 @@ export function interviewSchema(now: Date) {
 }
 export type InterviewFormInput = z.input<ReturnType<typeof interviewSchema>>;
 export type InterviewFormValues = z.output<ReturnType<typeof interviewSchema>>;
+
+// ── Đánh giá công ty (apps/api/src/modules/reviews/dto/review.dto.ts) ─────────
+export const reviewSchema = z.object({
+  rating: z.number({ error: 'Vui lòng chọn số sao' }).int().min(1, 'Vui lòng chọn số sao').max(5, 'Vui lòng chọn số sao'),
+  title: z.string().trim().min(5, 'Tiêu đề từ 5 đến 120 ký tự').max(120, 'Tiêu đề từ 5 đến 120 ký tự'),
+  pros: z.string().trim().min(10, 'Ưu điểm từ 10 đến 2000 ký tự').max(2000, 'Ưu điểm từ 10 đến 2000 ký tự'),
+  cons: z.string().trim().min(10, 'Nhược điểm từ 10 đến 2000 ký tự').max(2000, 'Nhược điểm từ 10 đến 2000 ký tự'),
+  isAnonymous: z.boolean(),
+});
+export type ReviewFormInput = z.input<typeof reviewSchema>;
+export type ReviewFormValues = z.output<typeof reviewSchema>;

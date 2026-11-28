@@ -19,6 +19,7 @@ export const qk = {
   companies: {
     list: (params: object) => ['companies', 'list', params] as const,
     detail: (slug: string) => ['companies', 'detail', slug] as const,
+    reviews: (slug: string, params: object) => ['companies', 'reviews', slug, params] as const,
   },
   me: {
     all: ['me'] as const,
@@ -30,6 +31,9 @@ export const qk = {
     savedIds: ['me', 'saved-ids'] as const,
     saved: (params: object) => ['me', 'saved', params] as const,
     interviews: ['me', 'interviews'] as const,
+    review: (companyId: number) => ['me', 'review', companyId] as const,
+    followIds: ['me', 'follow-ids'] as const,
+    follows: (params: object) => ['me', 'follows', params] as const,
   },
   notifications: {
     all: ['notifications'] as const,
@@ -51,5 +55,6 @@ export const qk = {
     jobs: (params: object) => ['admin', 'jobs', params] as const,
     job: (id: number) => ['admin', 'job', id] as const,
     users: (params: object) => ['admin', 'users', params] as const,
+    reviews: (params: object) => ['admin', 'reviews', params] as const,
   },
 };

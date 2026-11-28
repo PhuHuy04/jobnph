@@ -6,7 +6,9 @@ import {
   CalendarDays,
   FileText,
   FolderTree,
+  Heart,
   Send,
+  Star,
   Tags,
   UserRound,
   Users,
@@ -21,6 +23,7 @@ const NAV: Record<UserRole, NavItem[]> = {
   CANDIDATE: [
     { to: '/ung-vien/viec-da-ung-tuyen', label: 'Việc đã ứng tuyển', icon: Send },
     { to: '/ung-vien/viec-da-luu', label: 'Việc đã lưu', icon: Bookmark },
+    { to: '/ung-vien/cong-ty-theo-doi', label: 'Công ty theo dõi', icon: Heart },
     { to: '/ung-vien/cv', label: 'CV của tôi', icon: FileText },
     { to: '/ung-vien/ho-so', label: 'Hồ sơ cá nhân', icon: UserRound },
     { to: '/ung-vien/thong-bao', label: 'Thông báo', icon: Bell },
@@ -34,6 +37,7 @@ const NAV: Record<UserRole, NavItem[]> = {
   ADMIN: [
     { to: '/admin/cong-ty', label: 'Duyệt công ty', icon: Building2 },
     { to: '/admin/tin-tuyen-dung', label: 'Duyệt tin', icon: Briefcase },
+    { to: '/admin/danh-gia', label: 'Đánh giá', icon: Star },
     { to: '/admin/nguoi-dung', label: 'Người dùng', icon: Users },
     { to: '/admin/nganh-nghe', label: 'Ngành nghề', icon: FolderTree },
     { to: '/admin/ky-nang', label: 'Kỹ năng', icon: Tags },

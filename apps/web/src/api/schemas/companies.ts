@@ -27,11 +27,16 @@ export type CompanyAddress = z.infer<typeof CompanyAddress>;
 export const CompanyCard = z.object({ ...PublicCompany, provinces: z.array(z.string()), openJobCount: z.number().int() });
 export type CompanyCard = z.infer<typeof CompanyCard>;
 
+/** GET /follows/mine — thẻ công ty + thời điểm theo dõi. */
+export const FollowedCompany = CompanyCard.extend({ followedAt: IsoDateTime });
+export type FollowedCompany = z.infer<typeof FollowedCompany>;
+
 export const CompanyDetail = z.object({
   ...PublicCompany,
   description: z.string().nullable(),
   addresses: z.array(CompanyAddress),
   openJobCount: z.number().int(),
+  followerCount: z.number().int(),
 });
 export type CompanyDetail = z.infer<typeof CompanyDetail>;
 

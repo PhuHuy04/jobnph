@@ -6,6 +6,7 @@ import { getJob, getRelatedJobs } from '@/api/endpoints/jobs';
 import { apiStatus } from '@/api/errors';
 import { qk } from '@/api/query-keys';
 import { CompanyLogo } from '@/components/shared/company-logo';
+import { FollowButton } from '@/components/shared/follow-button';
 import { JobCard } from '@/components/shared/job-card';
 import { SaveJobButton } from '@/components/shared/save-job-button';
 import { Badge } from '@/components/ui/badge';
@@ -100,7 +101,10 @@ export function JobDetailPage() {
                 </Row>
               )}
             </dl>
-            <Link to={`/cong-ty/${j.company.slug}`} className="mt-4 block text-center text-sm font-medium text-brand-700 hover:underline">Xem trang công ty</Link>
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <Link to={`/cong-ty/${j.company.slug}`} className="text-sm font-medium text-brand-700 hover:underline">Xem trang công ty</Link>
+              <FollowButton companyId={j.company.id} />
+            </div>
           </Card>
           <Card>
             <h2 className="mb-3 font-semibold text-slate-900">Thông tin chung</h2>
