@@ -20,6 +20,7 @@ import {
   STREETS,
   WORKING_TIMES,
 } from './data/catalog.js';
+import { seedLayer2 } from './layer2.seed.js';
 import { simplePdf } from './simple-pdf.js';
 
 export const DEMO_PASSWORD = 'Demo@123';
@@ -28,7 +29,7 @@ export const DEMO_MARK = 0;
 const SAMPLE_CVS = 10;
 
 /** PRNG có seed cố định → mỗi lần seed ra cùng một bộ dữ liệu (dễ demo, dễ so sánh). */
-function prng(seed: number) {
+export function prng(seed: number) {
   let a = seed;
   const next = () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -44,8 +45,11 @@ function prng(seed: number) {
   };
 }
 
+/** Thời điểm rải đều trong 90 ngày gần nhất theo chỉ số (xác định, không tốn số ngẫu nhiên). */
+const spreadDate = (i: number) => new Date(Date.now() - ((i * 7919) % (90 * 24)) * 3600_000 - 60_000);
+
 /** Chèn nhiều dòng một lúc bằng unnest(mảng) — nhanh hơn rất nhiều so với chèn từng dòng. */
-async function bulkInsert(
+export async function bulkInsert(
   ds: DataSource,
   table: string,
   cols: { name: string; type: string; values: unknown[] }[],
@@ -172,6 +176,7 @@ export async function runDemoSeed(ds: DataSource, opts: { uploadDir: string; log
       { name: 'full_name', type: 'text', values: users.map((u) => u.fullName) },
       { name: 'role', type: 'text', values: users.map((u) => u.role) },
       { name: 'email_verified_at', type: 'timestamptz', values: users.map(() => new Date()) },
+      { name: 'created_at', type: 'timestamptz', values: users.map((_, i) => spreadDate(i)) },
       { name: 'created_by', type: 'int', values: users.map(() => DEMO_MARK) },
     ],
     'id, email, role, full_name',
@@ -356,6 +361,8 @@ export async function runDemoSeed(ds: DataSource, opts: { uploadDir: string; log
       { name: 'reject_reason', type: 'text', values: jobs.map((j) => j.reason) },
       { name: 'published_at', type: 'timestamptz', values: jobs.map((j) => j.published) },
       { name: 'view_count', type: 'int', values: jobs.map((j) => (j.published ? r.int(0, 2000) : 0)) },
+      // Ngày tạo: trước ngày đăng 1 ngày; tin chưa đăng rải trong 90 ngày (dashboard admin có hình)
+      { name: 'created_at', type: 'timestamptz', values: jobs.map((j, i) => (j.published ? new Date(j.published.getTime() - 86_400_000) : spreadDate(i))) },
       { name: 'created_by', type: 'int', values: jobs.map((j) => ownerOf.get(j.companyId)!) },
     ],
     'id, company_id, status',
@@ -404,7 +411,7 @@ export async function runDemoSeed(ds: DataSource, opts: { uploadDir: string; log
       const key = `${job.id}:${c.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      apps.push({ jobId: job.id, candidateId: c.id, cv: defaultCv.get(c.id)!, path: randomPath(), at: Date.now() - r.int(1, 20 * 24) * 3600_000 });
+      apps.push({ jobId: job.id, candidateId: c.id, cv: defaultCv.get(c.id)!, path: randomPath(), at: Date.now() - r.int(1, 90 * 24) * 3600_000 });
     }
   }
   await bulkInsert(ds, 'applications', [
@@ -435,6 +442,15 @@ export async function runDemoSeed(ds: DataSource, opts: { uploadDir: string; log
     { name: 'to_status', type: 'text', values: hist.map((h) => h.to) },
     { name: 'created_at', type: 'timestamptz', values: hist.map((h) => h.at) },
   ]);
+
+  // ---------- Lớp 2: đánh giá, theo dõi, phỏng vấn, CV online ----------
+  log('Đánh giá, theo dõi, phỏng vấn, CV online…');
+  await seedLayer2(ds, r, {
+    uploadDir: opts.uploadDir,
+    candidates,
+    verifiedCompanyIds,
+    uv1: candidates[0],
+  });
 
   // ---------- Việc đã lưu & thông báo cho tài khoản demo ----------
   const demoCandidates = candidates.slice(0, 5).map((c) => c.id);
