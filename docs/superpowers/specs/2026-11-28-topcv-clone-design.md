@@ -225,7 +225,7 @@ Giữ quy ước của thầy: mọi bảng chính có `created_at, created_by, 
 
 **Xác thực** **[Claude đề xuất]**
 - Access token JWT sống 15 phút, gửi qua header `Authorization`.
-- Refresh token sống 7 ngày, nằm trong **cookie httpOnly, Secure, SameSite=Lax**, lưu bản hash trong DB, **đổi mới mỗi lần dùng** (rotation). Phát hiện token cũ bị dùng lại → thu hồi tất cả token của người đó.
+- Refresh token sống 7 ngày, nằm trong **cookie httpOnly, Secure, SameSite=Lax**, lưu bản hash trong DB, **đổi mới mỗi lần dùng** (rotation, bằng 1 câu UPDATE nguyên tử). Phát hiện token cũ bị dùng lại → thu hồi tất cả token của người đó. Ngoại lệ: token vừa bị xoay < 20 giây được coi là gửi trùng do nhiều tab cùng làm mới → chỉ từ chối request đó, không đăng xuất.
 - Frontend tự gọi `/auth/refresh` khi gặp lỗi 401 (axios interceptor).
 
 **File upload**

@@ -1,0 +1,90 @@
+import { Injectable } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
+import { IsNull, LessThan, Repository } from 'typeorm';
+import { randomToken, sha256 } from '../../common/utils/hash.js';
+import { RefreshToken } from './entities/refresh-token.entity.js';
+
+export { sha256 };
+
+export const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
+
+export class InvalidRefreshTokenError extends Error {}
+/** Token đã bị xoay mà vẫn có người dùng lại → dấu hiệu bị đánh cắp. */
+export class ReuseDetectedError extends Error {}
+/** 2 request làm mới gần như cùng lúc (vd mở nhiều tab): request đến sau chỉ bị từ chối, không coi là bị trộm. */
+export class ConcurrentRefreshError extends Error {}
+
+/** Token vừa bị xoay trong khoảng này mà bị gửi lại → coi là gửi trùng do đồng thời. */
+export const CONCURRENT_GRACE_MS = 20_000;
+
+type Meta = { ip?: string | null; userAgent?: string | null };
+
+@Injectable()
+export class TokenService {
+  constructor(@InjectRepository(RefreshToken) private readonly repo: Repository<RefreshToken>) {}
+
+  /** Phát refresh token mới. familyId không truyền = lần đăng nhập mới. */
+  async issue(userId: number, meta: Meta, familyId: string = randomUUID()) {
+    const token = randomToken();
+    const row = await this.repo.save(
+      this.repo.create({
+        userId,
+        tokenHash: sha256(token),
+        familyId,
+        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+        ip: meta.ip ?? null,
+        userAgent: meta.userAgent ?? null,
+      }),
+    );
+    return { token, row };
+  }
+
+  /**
+   * Xoay vòng: "giành" token cũ bằng MỘT câu UPDATE có điều kiện `revoked_at IS NULL`.
+   * PostgreSQL khóa dòng khi UPDATE → 2 request cùng lúc thì chỉ 1 request cập nhật được (affected = 1).
+   * - Giành được: phát token mới cùng family.
+   * - Không giành được vì token vừa bị xoay < 20 giây: request trùng do đồng thời → chỉ từ chối.
+   * - Không giành được vì token đã bị xoay từ lâu: có người dùng lại token cũ → thu hồi MỌI token của user.
+   */
+  async rotate(token: string, meta: Meta): Promise<{ token: string; userId: number }> {
+    const tokenHash = sha256(token);
+    const claimed = await this.repo.update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date() });
+    const current = await this.repo.findOne({ where: { tokenHash } });
+    if (!current) throw new InvalidRefreshTokenError();
+
+    if (!claimed.affected) {
+      const sinceRevoked = Date.now() - (current.revokedAt?.getTime() ?? 0);
+      if (sinceRevoked < CONCURRENT_GRACE_MS) throw new ConcurrentRefreshError();
+      await this.revokeAllForUser(current.userId);
+      throw new ReuseDetectedError();
+    }
+    if (current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
+
+    const next = await this.issue(current.userId, meta, current.familyId);
+    await this.repo.update({ id: current.id }, { replacedById: next.row.id });
+    return { token: next.token, userId: current.userId };
+  }
+
+  async revoke(token: string): Promise<void> {
+    await this.repo.update({ tokenHash: sha256(token) }, { revokedAt: new Date() });
+  }
+
+  async revokeFamily(familyId: string): Promise<void> {
+    await this.repo.update({ familyId }, { revokedAt: new Date() });
+  }
+
+  async revokeAllForUser(userId: number): Promise<void> {
+    await this.repo.update({ userId }, { revokedAt: new Date() });
+  }
+
+  /** 3h sáng mỗi ngày: dọn token đã hết hạn quá 1 ngày. */
+  @Cron('0 3 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
+  async purgeExpired(): Promise<number> {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const r = await this.repo.delete({ expiresAt: LessThan(cutoff) });
+    await this.repo.manager.query(`DELETE FROM email_tokens WHERE expires_at < $1`, [cutoff]);
+    return r.affected ?? 0;
+  }
+}
