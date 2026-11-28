@@ -1,9 +1,9 @@
-import type { SelectHTMLAttributes } from 'react';
+import type { Ref, SelectHTMLAttributes } from 'react';
 import { Select } from '@/components/ui/input';
 import { useCategories } from '@/hooks/use-catalog';
 
 /** Chọn ngành nghề 2 cấp: ngành cha là nhóm (optgroup) và cũng chọn được. */
-export function CategorySelect({ placeholder = 'Tất cả ngành nghề', ...props }: SelectHTMLAttributes<HTMLSelectElement> & { placeholder?: string }) {
+export function CategorySelect({ placeholder = 'Tất cả ngành nghề', ...props }: SelectHTMLAttributes<HTMLSelectElement> & { placeholder?: string; ref?: Ref<HTMLSelectElement> }) {
   const { data } = useCategories();
   return (
     <Select {...props}>

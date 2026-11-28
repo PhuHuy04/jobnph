@@ -7,13 +7,16 @@ type Props = {
   hint?: ReactNode;
   required?: boolean;
   className?: string;
+  /** id của ô nhập khi con không phải ô nhập trực tiếp (vd bọc trong Controller) */
+  htmlFor?: string;
   /** 1 control (Input/Select/Textarea) — Field tự gắn id, aria-invalid, aria-describedby */
   children: ReactElement<Record<string, unknown>>;
 };
 
 /** Nhãn + ô nhập + dòng lỗi. Lỗi có role="alert" để trình đọc màn hình đọc ngay. */
-export function Field({ label, error, hint, required, className, children }: Props) {
-  const id = useId();
+export function Field({ label, error, hint, required, className, htmlFor, children }: Props) {
+  const generated = useId();
+  const id = htmlFor ?? generated;
   const msgId = `${id}-msg`;
   const control = isValidElement(children)
     ? cloneElement(children, {

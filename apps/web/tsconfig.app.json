@@ -31,5 +31,8 @@
   "include": [
     "src",
     "test"
+  ],
+  "exclude": [
+    "src/**/*.contract.test.ts"
   ]
 }
