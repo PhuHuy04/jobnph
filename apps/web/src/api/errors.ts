@@ -34,3 +34,8 @@ export function getFieldErrors(e: unknown): string[] {
   const d = dataOf(e)?.details;
   return Array.isArray(d) ? d.filter((x): x is string => typeof x === 'string') : [];
 }
+
+/** Mã HTTP của lỗi API, null nếu không phải lỗi có response. */
+export function apiStatus(e: unknown): number | null {
+  return axios.isAxiosError(e) && e.response ? e.response.status : null;
+}
