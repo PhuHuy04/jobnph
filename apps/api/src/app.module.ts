@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmOptions } from './config/typeorm.config.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { LocationsModule } from './modules/locations/locations.module.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { HealthModule } from './modules/health/health.module.js';
       useFactory: (config: ConfigService) => typeOrmOptions(config.getOrThrow('DATABASE_URL')),
     }),
     HealthModule,
+    LocationsModule,
   ],
 })
 export class AppModule {}
