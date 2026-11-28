@@ -95,6 +95,14 @@ ORDER BY published_at DESC LIMIT 20;
 | `idx_jobs_category`, `idx_jobs_company_status`, `idx_jobs_salary_max` | Lọc ngành / công ty / lương |
 | `idx_job_locations_province` | Lọc theo tỉnh |
 
+## Thống kê dashboard theo ngày giờ VN (Lớp 2) — `src/modules/stats/`
+Biểu đồ "hồ sơ theo ngày" có 2 cái bẫy:
+1. **Lệch múi giờ.** Server chạy giờ UTC. Hồ sơ nộp lúc 23:30 ngày 27/11 ở Việt Nam là 16:30 ngày 27/11 UTC, còn nộp lúc 00:30 ngày 28/11 ở VN lại là 17:30 ngày **27/11** UTC. Vì vậy phải đổi sang ngày VN: `(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`.
+2. **Ngày trống.** `GROUP BY` chỉ trả về ngày CÓ dữ liệu, nên biểu đồ bị "nhảy cóc". Cách sửa: dùng `generate_series(hôm_nay - 29, hôm_nay, '1 day')` sinh đủ 30 ngày, rồi `LEFT JOIN` với số đếm; ngày không có thì `coalesce(n, 0)`.
+
+Test `stats.e2e-spec.ts` đặt `created_at` bằng SQL, rồi kiểm tra 23:30 giờ VN được tính đúng ngày VN, ngày trống bằng 0, và mảng luôn đủ 7/30/90 phần tử.
+"Top ngành" gộp ngành con vào ngành cha bằng `coalesce(c.parent_id, c.id)` (cây 2 cấp).
+
 ## Câu hỏi thầy có thể hỏi
 - *Sao không dùng Elasticsearch?* → Với quy mô này PostgreSQL full-text + trigram đủ nhanh (vài ms trên 200k tin), bớt một hệ thống phải vận hành.
 - *Index có nhược điểm gì?* → Tốn dung lượng và làm chậm INSERT/UPDATE (DB phải cập nhật cả index). Chỉ đánh index cho cột thật sự hay lọc/sắp xếp.

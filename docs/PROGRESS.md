@@ -9,7 +9,7 @@
 |---|---|---|
 | KH1 | Backend lõi (Lớp 1) | ✅ Xong (28/11) — 208 test, coverage 96% |
 | KH2 | Frontend lõi (Lớp 1) | ✅ Xong (28/11) — 205 unit · 25 contract · 7 E2E |
-| KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ⬜ |
+| KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ✅ Xong (29/11) — backend 73 unit · 192 e2e; web 274 unit · 33 contract · 11 E2E |
 | KH4 | Docker prod, CI/CD, deploy Oracle + HTTPS | ⬜ |
 
 ## KH1 — Backend lõi
@@ -45,6 +45,25 @@
 | 10 | Khu admin | ✅ | 205/205 |
 | 11 | Contract test + 5 luồng E2E Playwright | ✅ | contract 25/25 · E2E 7/7 (×3 lần liên tiếp) |
 | 12 | CI web, tài liệu học 09–11, rà soát cuối | ✅ | bản clone sạch: tất cả xanh |
+
+## KH3 — Lớp 2
+
+| # | Task | Trạng thái | Test |
+|---|---|---|---|
+| 1 | Backend: thông báo realtime Socket.IO (chỉ đẩy sau commit, ngắt socket khi khóa) | ✅ | e2e realtime 6/6 |
+| 2 | Backend: hẹn phỏng vấn (tự chuyển trạng thái, tự hủy khi rút/từ chối) | ✅ | unit 3 · e2e 9/9 |
+| 3 | Backend: đánh giá công ty (khóa dòng khi tính điểm) + theo dõi công ty | ✅ | e2e 10/10 (có test ghi đồng thời) |
+| 4 | Backend: thống kê dashboard theo ngày giờ VN | ✅ | e2e 4/4 |
+| 5 | Backend: lưu CV tạo online (JSON + PDF) | ✅ | e2e 5/5 |
+| 6 | Seed demo Lớp 2 (1.327 đánh giá, 3.000 theo dõi, 1.008 lịch phỏng vấn, CV online) | ✅ | e2e seed 8/8 |
+| 7 | Web: kết nối realtime thay polling | ✅ | 8 |
+| 8 | Web: hẹn/dời/hủy phỏng vấn, lịch phỏng vấn NTD | ✅ | 16 |
+| 9 | Web: đánh giá, theo dõi, admin ẩn đánh giá | ✅ | 11 |
+| 10 | Web: dashboard NTD + admin (Recharts) | ✅ | 7 |
+| 11 | Web: bảng ứng viên kéo thả | ✅ | 6 |
+| 12 | Web: tạo CV online 3 mẫu, xuất PDF đúng dấu tiếng Việt | ✅ | 11 (có dựng PDF thật) |
+| 13 | Contract + 4 luồng E2E Lớp 2 | ✅ | contract 33/33 · E2E 11/11 (×3 lần liên tiếp) |
+| 14 | Tài liệu học 08, 12, CI, rà soát cuối | ✅ | |
 
 ---
 
@@ -88,11 +107,41 @@
   5. Mở hồ sơ ứng viên xong, danh sách vẫn ghi "Đã nộp" → tự làm mới; đổi trạng thái gặp 409 thì tải lại hồ sơ.
   6. Máy chủ tạm lỗi lúc làm mới phiên → bị đăng xuất, mất nội dung đang soạn → chỉ đăng xuất khi server trả 401/403.
 
+### KH3 — Lớp 2 (29/11)
+- **Thông báo realtime:**
+  - Socket.IO xác thực bằng access token; mỗi người dùng có phòng `user:{id}`.
+  - Thông báo chỉ được đẩy **sau khi transaction commit**; rollback thì không gửi.
+  - Khóa tài khoản, đổi mật khẩu hoặc phát hiện token bị đánh cắp sẽ ngắt socket ngay.
+  - Frontend bỏ polling: nhận sự kiện là làm mới đúng dữ liệu liên quan và hiện toast có nút "Xem".
+- **Phỏng vấn:**
+  - NTD hẹn phỏng vấn online hoặc tại công ty, theo giờ VN.
+  - Hồ sơ "Phù hợp" tự chuyển sang "Phỏng vấn".
+  - Dời hoặc hủy lịch thì ứng viên được báo, hủy phải kèm lý do.
+  - Hồ sơ bị rút hoặc từ chối thì lịch sắp tới tự hủy.
+  - NTD có trang "Lịch phỏng vấn"; ứng viên thấy lịch trong chi tiết hồ sơ.
+- **Đánh giá công ty:**
+  - 1–5 sao, có ẩn danh (API công khai không bao giờ lộ người viết).
+  - Mỗi ứng viên 1 đánh giá cho mỗi công ty và sửa được.
+  - Điểm được tính lại trong cùng transaction, có khóa dòng công ty.
+  - Admin ẩn được đánh giá; tác giả thấy lý do bị ẩn.
+- **Theo dõi công ty:** nút theo dõi ở trang công ty và tin; trang "Công ty theo dõi"; được báo realtime khi công ty có tin mới được duyệt.
+- **Dashboard:**
+  - NTD: tin đang mở, lượt xem, hồ sơ theo trạng thái, biểu đồ theo ngày, tin nhiều hồ sơ nhất.
+  - Admin: tổng số, việc chờ duyệt, 3 biểu đồ theo ngày, top ngành.
+  - Chọn khoảng 7/30/90 ngày; có bảng số liệu cho trình đọc màn hình.
+- **Bảng ứng viên dạng cột:** kéo thả bằng chuột hoặc bàn phím, chỉ thả được vào bước hợp lệ (cùng luật với backend), có xác nhận và ghi chú, kèm menu "Chuyển sang…".
+- **Tạo CV online:**
+  - Có các mục: thông tin, mục tiêu, kinh nghiệm, học vấn, kỹ năng, dự án; mỗi mục thêm, xóa, đổi thứ tự được.
+  - 3 mẫu (Classic, Modern, Minimal); xem trước, tải PDF.
+  - PDF nhúng font Be Vietnam Pro nên giữ đúng dấu tiếng Việt.
+  - Lưu cả JSON (để sửa lại) lẫn PDF; ứng tuyển bằng CV online y như CV tải lên.
+- **Tài liệu học:** `08-realtime-thong-bao`, `12-cv-builder`; cập nhật 00, 05 (thống kê theo giờ VN), 06 (phỏng vấn), 13 (test Lớp 2).
+
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Kế hoạch 3 — Lớp 2:** thông báo realtime (Socket.IO), lịch phỏng vấn, đánh giá công ty, theo dõi công ty, dashboard thống kê, tạo CV online + xuất PDF.
+- **Kế hoạch 4:** Docker production, CI/CD, triển khai lên Oracle Cloud (VM ARM) với HTTPS. Huy cung cấp tên miền và Gmail App Password khi tới bước này.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
@@ -114,13 +163,20 @@
   4. Sửa tin gửi lại mô tả TipTap đã chuẩn hóa → tin đang đăng bị về chờ duyệt oan → chỉ gửi trường đã đổi.
 - KH2: component kiểu shadcn được viết tay (registry shadcn bị chặn ở môi trường làm bài); code nằm trong `apps/web/src/components/ui/`.
 - KH2: thông báo ở Lớp 1 hỏi lại server mỗi 60 giây; Lớp 2 thay bằng Socket.IO.
+- KH3: realtime đẩy qua TypeORM subscriber (gom theo transaction, gửi khi commit). Không thêm Redis adapter vì chỉ chạy 1 instance API.
+- KH3: CV online dựng PDF ngay trên trình duyệt (server ARM nhỏ không phải chạy Chrome). Server vẫn kiểm tra magic bytes và dung lượng.
+- KH3: NTD công ty khác truy cập hồ sơ hoặc lịch phỏng vấn nhận 403, giữ giống KH1. Giới hạn 10 CV (kể cả CV online) trả 400.
+- KH3: Seed demo ~14 giây (tính cả khởi động); riêng phần Lớp 2 ~0,4 giây.
 
 ## 🗂️ Việc nhỏ để sau (reviewer gợi ý, chưa ảnh hưởng người dùng)
+**Từ KH3:**
+- Bảng cột chỉ tải 50 thẻ mỗi cột (cột nhiều hơn có dòng "Còn N hồ sơ — xem ở dạng bảng").
+- Trang "nhà" sau khi đăng nhập vẫn là tin tuyển dụng (NTD) và duyệt công ty (admin); dashboard nằm ở mục "Tổng quan".
+
 **Từ rà soát KH2:**
 - Giới hạn số token cấp lại trong cửa sổ 20 giây cho 1 token cha (đăng xuất đã thu hồi cả family nên rủi ro thấp).
 - URL tìm việc có id lớn hơn 2.147.483.647 → API trả 500 (trang hiện "Thử lại", không spam request) → chặn ở FE và thêm `@Max` ở BE.
 - Ô từ khóa không đổi theo khi bấm Back/Forward.
-- Contract test: vài chỗ chỉ kiểm item khi danh sách có dữ liệu → nên bắt buộc có dữ liệu.
 - E2E: `retries: 1` trên CI không khôi phục được dữ liệu dùng chung → nên đặt 0.
 - RichText: ép `rel="noopener noreferrer"` cho link có `target`.
 

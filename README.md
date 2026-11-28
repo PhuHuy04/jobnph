@@ -3,12 +3,15 @@
 > Dự án cuối khóa Fullstack F8 của **Nguyễn Phú Huy**. Dự án học tập, lấy cảm hứng từ TopCV.
 > Không liên quan và không đại diện cho TopCV.
 
-JobNPH kết nối **ứng viên** và **nhà tuyển dụng**. Ứng viên tìm việc, tạo/tải CV, ứng tuyển và theo dõi hồ sơ. Nhà tuyển dụng tạo hồ sơ công ty, đăng tin và xử lý hồ sơ ứng viên. Admin duyệt công ty, duyệt tin và quản lý hệ thống.
+JobNPH kết nối **ứng viên** và **nhà tuyển dụng**:
+- **Ứng viên:** tìm việc, tạo CV online (xuất PDF) hoặc tải CV lên, ứng tuyển, nhận thông báo realtime, xem lịch phỏng vấn, theo dõi và đánh giá công ty.
+- **Nhà tuyển dụng:** tạo hồ sơ công ty, đăng tin, xử lý hồ sơ ứng viên (dạng bảng hoặc kéo thả theo cột), hẹn phỏng vấn, xem dashboard thống kê.
+- **Admin:** duyệt công ty và tin, kiểm duyệt đánh giá, quản lý người dùng, xem dashboard hệ thống.
 
 | Thành phần | Công nghệ |
 |---|---|
-| Backend | NestJS 12, TypeORM, PostgreSQL 17, Swagger |
-| Frontend | React + Vite + TypeScript, Tailwind, TanStack Query, Zustand *(Kế hoạch 2)* |
+| Backend | NestJS 12, TypeORM, PostgreSQL 17, Socket.IO, Swagger |
+| Frontend | React 19 + Vite + TypeScript, Tailwind 4, TanStack Query, Zustand, Recharts, @dnd-kit, @react-pdf/renderer |
 | Hạ tầng | Docker Compose, Nginx, GitHub Actions, Oracle Cloud *(Kế hoạch 4)* |
 
 Tiến độ: xem [`docs/PROGRESS.md`](docs/PROGRESS.md) · Tài liệu học: [`docs/learn/`](docs/learn/) · Thiết kế: [`docs/superpowers/specs/`](docs/superpowers/specs/)
@@ -55,8 +58,8 @@ Mở **http://localhost:3000/docs** để xem và gọi thử toàn bộ API (Sw
 | Vai trò | Email | Ghi chú |
 |---|---|---|
 | Admin | `admin@jobnph.local` | Duyệt công ty, duyệt tin, quản lý người dùng |
-| Nhà tuyển dụng | `ntd1@jobnph.local` … `ntd5@jobnph.local` | Mỗi người có 1 công ty đã xác minh, nhiều tin và hồ sơ |
-| Ứng viên | `uv1@jobnph.local` … `uv5@jobnph.local` | Có CV, đã ứng tuyển, đã lưu việc |
+| Nhà tuyển dụng | `ntd1@jobnph.local` … `ntd5@jobnph.local` | Mỗi người có 1 công ty đã xác minh, nhiều tin, hồ sơ, đánh giá và lịch phỏng vấn sắp tới |
+| Ứng viên | `uv1@jobnph.local` … `uv5@jobnph.local` | Có CV, đã ứng tuyển, đã lưu việc; `uv1` có thêm 1 CV tạo online và theo dõi 5 công ty demo |
 
 Dữ liệu demo: 20 ngành (kèm ngành con), 60 kỹ năng, 200 công ty, 3.000 tin, 5.000 ứng viên, ~12.000 hồ sơ ứng tuyển có lịch sử trạng thái hợp lệ.
 
@@ -86,7 +89,7 @@ npm run seed:big -w apps/api   # 10.000 công ty, 1.000.000 ứng viên — mấ
 | `npm run dev` | Chạy web ở http://localhost:5173 |
 | `npm test` | Unit test (Vitest + Testing Library + MSW) |
 | `npm run test:contract` | Kiểm tra kiểu dữ liệu FE khớp API thật (cần API đang chạy + dữ liệu demo) |
-| `npm run e2e` | 5 luồng E2E trên trình duyệt thật (tự build API, tạo DB `jobnph_e2e`, email giả). Máy đã có Chrome: thêm `PW_EXECUTABLE_PATH=/usr/bin/google-chrome` |
+| `npm run e2e` | 9 luồng E2E (11 test) trên trình duyệt thật (tự build API, tạo DB `jobnph_e2e`, email giả). Máy đã có Chrome: thêm `PW_EXECUTABLE_PATH=/usr/bin/google-chrome` |
 | `npm run lint` / `npm run typecheck` | Kiểm tra code |
 
 ## Cấu trúc thư mục
@@ -96,10 +99,11 @@ jobnph/
 │   ├── src/modules/     Mỗi nghiệp vụ một module (auth, jobs, applications…)
 │   ├── src/database/    Migration + seed
 │   └── test/            Test e2e
-├── apps/web/            Frontend React (Kế hoạch 2)
+├── apps/web/            Frontend React
 ├── infra/               Docker Compose, Nginx, script
 └── docs/                Tiến độ, tài liệu học, thiết kế, kế hoạch
 ```
 
 ## Giấy phép
 Dự án học tập cá nhân. Tên "TopCV" là thương hiệu của chủ sở hữu tương ứng.
+Font **Be Vietnam Pro** (dùng trong CV xuất PDF) theo giấy phép SIL Open Font License 1.1 — xem `apps/web/public/fonts/OFL.txt`.

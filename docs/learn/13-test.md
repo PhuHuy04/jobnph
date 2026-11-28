@@ -111,6 +111,32 @@ PW_EXECUTABLE_PATH=/usr/bin/google-chrome npm run e2e -w apps/web   # dùng Chro
 - Job `unit`: lint → kiểu → unit → build.
 - Job `e2e`: Postgres 17 → seed → bật API → contract test → Playwright. Khi đỏ, lưu báo cáo, trace và video làm artifact.
 
+## 8. Test Lớp 2 (Kế hoạch 3)
+
+| Tình huống khó | Test |
+|---|---|
+| Transaction tạo thông báo rồi rollback → **không** có sự kiện socket | `realtime.e2e-spec.ts` |
+| Admin khóa tài khoản → socket đang mở bị ngắt; token rác → bị từ chối | `realtime.e2e-spec.ts` |
+| 10 ứng viên gửi đánh giá **đồng thời** + admin ẩn giữa chừng → điểm khớp `AVG` tính lại bằng SQL | `reviews.e2e-spec.ts` |
+| Hồ sơ 23:30 giờ VN tính đúng ngày VN; ngày trống = 0 | `stats.e2e-spec.ts` |
+| PDF chứa đúng "Nguyễn Văn Ánh" (đọc ngược bằng pdfjs) | `cv-builder/render.test.ts` |
+| NTD hẹn phỏng vấn → ứng viên thấy toast + lịch **không cần F5** | `e2e/realtime-interview-flow.spec.ts` |
+| Tạo CV online → tải PDF → ứng tuyển → NTD tải đúng PDF | `e2e/cv-builder-flow.spec.ts` |
+| Đánh giá + admin ẩn → điểm về như cũ; theo dõi → thông báo tin mới | `e2e/review-follow-flow.spec.ts` |
+| Kéo thả thẻ đúng/sai luật trên bảng cột | `e2e/applicants-board.spec.ts` |
+
+**Test có bắt được lỗi thật không?** Với các test quan trọng, mình cố ý làm hỏng code để xem test có đỏ không ("kiểm tra đột biến"):
+- bỏ khóa dòng công ty: test đánh giá đồng thời đỏ 3/3 lần;
+- đổi font sang Helvetica: test dấu tiếng Việt đỏ;
+- cho nút "Dời lịch" hiện cả với lịch đã hủy: test đỏ.
+
+**Lỗi thật E2E bắt được ở Lớp 2:** file CV tải về có tên tiếng Việt bị đổi thành "download". Thử riêng thì thấy:
+- tên ASCII: đúng;
+- tên có dấu: sai;
+- chạy Chrome với `LANG=C.UTF-8`: đúng.
+
+Nguyên nhân là máy chạy test dùng locale "C", không phải lỗi sản phẩm. Đã đặt `LANG` trong `playwright.config.ts`, đồng thời vẫn sửa `downloadBlob` gắn thẻ `<a>` vào trang trước khi bấm cho chắc chắn.
+
 ## Câu hỏi thầy có thể hỏi
 - *Sao test e2e dùng DB thật mà không mock?* → Nhiều luật nằm ngay trong DB (UNIQUE, CHECK, khóa ngoại, transaction). Mock DB thì không kiểm tra được chúng.
 - *Test chạy chậm thì sao?* → Unit test chạy dưới 1 giây; e2e khoảng 30 giây — chấp nhận được vì đổi lại độ tin cậy cao.
