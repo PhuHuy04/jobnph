@@ -1,0 +1,13 @@
+{
+  "name": "jobnph",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "api:dev": "npm run start:dev -w apps/api",
+    "api:test": "npm test -w apps/api && npm run test:e2e -w apps/api",
+    "web:dev": "npm run dev -w apps/web",
+    "web:test": "npm test -w apps/web"
+  }
+}
