@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Columns3, Rows3 } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { getApplicants, getEmployerJob } from '@/api/endpoints/employer';
 import { qk } from '@/api/query-keys';
@@ -10,17 +10,20 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { FilterTabs } from '@/components/ui/tabs';
 import { formatDate } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import { labels } from '@/lib/labels';
+import { ApplicantsBoard } from './applicants-board';
 
 /** Ứng viên theo 1 tin: tab trạng thái có số đếm (meta.statusCounts do backend tính bằng GROUP BY). */
 export function ApplicantsPage() {
   const jobId = Number(useParams().id);
   const [sp, setSp] = useSearchParams();
   const status = ApplicationStatus.safeParse(sp.get('status')).data;
+  const board = sp.get('view') === 'board';
   const page = Math.max(1, Number(sp.get('page')) || 1);
   const params = { status, page, limit: 20 };
   const job = useQuery({ queryKey: qk.employer.job(jobId), queryFn: () => getEmployerJob(jobId) });
-  const query = useQuery({ queryKey: qk.employer.applicants(jobId, params), queryFn: () => getApplicants(jobId, params), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: qk.employer.applicants(jobId, params), queryFn: () => getApplicants(jobId, params), placeholderData: keepPreviousData, enabled: !board });
 
   const counts = query.data?.meta.statusCounts ?? {};
   const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
@@ -40,7 +43,29 @@ export function ApplicantsPage() {
       <Link to={`/nha-tuyen-dung/tin-tuyen-dung/${jobId}`} className="mb-4 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-brand-700">
         <ArrowLeft className="size-4" /> Về tin tuyển dụng
       </Link>
-      <PageTitle title="Ứng viên" description={job.data?.title} />
+      <PageTitle
+        title="Ứng viên"
+        description={job.data?.title}
+        actions={
+          <div role="group" aria-label="Kiểu hiển thị" className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+            {([['table', 'Bảng', Rows3], ['board', 'Cột', Columns3]] as const).map(([v, label, Icon]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={(v === 'board') === board}
+                onClick={() => setSp(v === 'board' ? new URLSearchParams({ view: 'board' }) : new URLSearchParams())}
+                className={cn('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', (v === 'board') === board ? 'bg-brand-700 text-white' : 'text-slate-600 hover:bg-slate-100')}
+              >
+                <Icon className="size-4" aria-hidden="true" /> {label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      {board ? (
+        <ApplicantsBoard jobId={jobId} />
+      ) : (
+      <>
       <FilterTabs tabs={tabs} value={status ?? ''} onChange={(v) => go({ status: v })} className="mb-4" />
       {query.isPending ? (
         <LoadingState rows={4} />
@@ -81,6 +106,8 @@ export function ApplicantsPage() {
           </div>
           <Pagination className="mt-6" page={page} totalPages={query.data.meta.totalPages} onChange={(p) => go({ status, page: p })} />
         </>
+      )}
+      </>
       )}
     </div>
   );
