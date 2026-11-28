@@ -13,7 +13,6 @@ export const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
 export class InvalidRefreshTokenError extends Error {}
 /** Token đã bị xoay mà vẫn có người dùng lại → dấu hiệu bị đánh cắp. */
 export class ReuseDetectedError extends Error {}
-/** 2 request làm mới gần như cùng lúc (vd mở nhiều tab): request đến sau chỉ bị từ chối, không coi là bị trộm. */
 /** Token vừa bị xoay trong khoảng này mà bị gửi lại → coi là gửi trùng / mất response, vẫn cấp token mới. */
 export const CONCURRENT_GRACE_MS = 20_000;
 
@@ -62,19 +61,38 @@ export class TokenService {
       if (current.revokeReason !== 'ROTATED') throw new InvalidRefreshTokenError();
       const sinceRevoked = Date.now() - (current.revokedAt?.getTime() ?? 0);
       if (sinceRevoked < CONCURRENT_GRACE_MS) {
-        const familyKilled = await this.repo.existsBy({ familyId: current.familyId, revokeReason: 'REVOKED' });
-        if (familyKilled || current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
-        const again = await this.issue(current.userId, meta, current.familyId);
-        return { token: again.token, userId: current.userId };
+        if (current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
+        return this.issueIfFamilyAlive(current.userId, current.familyId, meta);
       }
       await this.revokeAllForUser(current.userId);
       throw new ReuseDetectedError();
     }
     if (current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
 
-    const next = await this.issue(current.userId, meta, current.familyId);
-    await this.repo.update({ id: current.id }, { replacedById: next.row.id });
+    const next = await this.issueIfFamilyAlive(current.userId, current.familyId, meta);
+    await this.repo.update({ id: current.id }, { replacedById: next.rowId });
     return { token: next.token, userId: current.userId };
+  }
+
+  /**
+   * Family đã có token bị thu hồi chủ động (đăng xuất / đổi mật khẩu / khóa) = phiên đó đã kết thúc → không cấp nữa.
+   * Kiểm tra cả TRƯỚC và SAU khi cấp: nếu một lần đăng xuất chen vào đúng giữa, token vừa cấp bị thu hồi ngay.
+   */
+  private async issueIfFamilyAlive(userId: number, familyId: string, meta: Meta) {
+    const killed = () => this.repo.existsBy({ familyId, revokeReason: 'REVOKED' });
+    if (await killed()) throw new InvalidRefreshTokenError();
+    const next = await this.issue(userId, meta, familyId);
+    if (await killed()) {
+      await this.repo.update({ id: next.row.id, revokedAt: IsNull() }, REVOKE());
+      throw new InvalidRefreshTokenError();
+    }
+    return { token: next.token, userId, rowId: next.row.id };
+  }
+
+  /** Đăng xuất: thu hồi CẢ family của token (gồm các token "anh em" sinh ra trong cửa sổ 20 giây). */
+  async revokeFamilyOf(token: string): Promise<void> {
+    const row = await this.repo.findOne({ where: { tokenHash: sha256(token) } });
+    if (row) await this.revokeFamily(row.familyId);
   }
 
   async revoke(token: string): Promise<void> {

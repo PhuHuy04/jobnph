@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { apiStatus } from '@/api/errors';
+import { bindCacheToSession } from './session-cache';
 
 /**
  * Cấu hình TanStack Query cho cả app:
@@ -18,3 +19,6 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Đổi người dùng → xóa cache của người cũ (mọi đường: đăng xuất, bị khóa, refresh hết hạn…)
+bindCacheToSession(queryClient);

@@ -138,7 +138,7 @@ export class AuthService {
   }
 
   async logout(token: string | undefined) {
-    if (token) await this.tokens.revoke(token);
+    if (token) await this.tokens.revokeFamilyOf(token); // cả family: không phiên "anh em" nào sống sót
   }
 
   async me(userId: number) {

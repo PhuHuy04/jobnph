@@ -33,7 +33,7 @@ describe('Form tin tuyển dụng — luật trùng backend', () => {
     expect(jobFormSchema(today).safeParse({ ...valid, dueDate: '2027-02-26' }).success).toBe(true);
     expect(issue(jobFormSchema(today).safeParse({ ...valid, dueDate: '2027-02-27' }), 'dueDate')).toBe('Hạn nộp tối đa 90 ngày kể từ hôm nay');
   });
-  it('sửa tin mà giữ nguyên hạn nộp cũ → không kiểm tra lại hạn (backend cũng vậy)', () => {
+  it('sửa tin ĐANG ĐĂNG mà giữ nguyên hạn nộp cũ → không kiểm tra lại hạn (backend cũng vậy)', () => {
     expect(jobFormSchema(today, { originalDueDate: '2026-11-28' }).safeParse({ ...valid, dueDate: '2026-11-28' }).success).toBe(true);
   });
   it('lương tối thiểu > tối đa → lỗi ở salaryMax', () => {

@@ -9,7 +9,7 @@ test.describe('Phiên đăng nhập', () => {
     await expect(page).toHaveURL(/\/ung-vien\//);
     await expect(page.getByRole('button', { name: 'Tài khoản' })).toBeVisible();
 
-    // 2 tab cùng làm mới phiên bằng 1 cookie → backend trả 409 cho tab chậm hơn, FE thử lại → cả 2 vẫn đăng nhập
+    // 2 tab cùng làm mới phiên bằng 1 cookie → tab chậm hơn gửi token vừa xoay, backend vẫn cấp token mới (reuse interval 20 giây)
     const tab2 = await context.newPage();
     await tab2.goto('/ung-vien/cv');
     await Promise.all([page.reload(), tab2.reload()]);

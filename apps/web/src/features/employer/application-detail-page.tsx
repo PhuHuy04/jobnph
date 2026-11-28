@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, Mail, Phone } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { applicationCvPath, changeStatus, getEmployerApplication, saveNote } from '@/api/endpoints/employer';
@@ -33,6 +33,16 @@ export function EmployerApplicationDetailPage() {
   const [note, setNote] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: qk.employer.all });
 
+  // Mở hồ sơ = backend vừa chuyển APPLIED → VIEWED → làm mới danh sách + số đếm (chỉ 1 lần khi tải xong)
+  const listRefreshed = useRef(false);
+  useEffect(() => {
+    if (app.isSuccess && !listRefreshed.current) {
+      listRefreshed.current = true;
+      queryClient.invalidateQueries({ queryKey: ['employer', 'applicants'] });
+      queryClient.invalidateQueries({ queryKey: ['employer', 'jobs'] });
+    }
+  }, [app.isSuccess, queryClient]);
+
   const change = useMutation({
     mutationFn: () => changeStatus(id, target!, statusNote.trim() || undefined),
     onSuccess: () => {
@@ -41,6 +51,8 @@ export function EmployerApplicationDetailPage() {
       setStatusNote('');
       refresh();
     },
+    // 409 = hồ sơ đã đổi ở nơi khác (tab khác, đồng nghiệp) → tải lại để các nút đúng trạng thái mới
+    onError: () => queryClient.invalidateQueries({ queryKey: qk.employer.application(id) }),
   });
   const saveN = useMutation({ mutationFn: () => saveNote(id, (note ?? '').trim()), onSuccess: () => (toast.success('Đã lưu ghi chú'), refresh()), onError: (e) => toast.error(getErrorMessage(e)) });
 

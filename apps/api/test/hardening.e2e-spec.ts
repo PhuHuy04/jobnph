@@ -96,6 +96,15 @@ describe('Gia cố sau review (e2e)', () => {
       expect((await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie)).status).toBe(401);
     });
 
+    it('token "anh em" sinh ra trong 20 giây cũng chết khi đăng xuất (không có phiên nào sống sót qua đăng xuất)', async () => {
+      const u = await registerAndLogin(app, UserRole.CANDIDATE);
+      const t2 = await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie); // trình duyệt của chủ
+      const t3 = await http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie); // kẻ cầm token cũ, trong 20 giây
+      expect([t2.status, t3.status]).toEqual([200, 200]);
+      expect((await http().post('/api/v1/auth/logout').set('Cookie', refreshCookieOf(t2))).status).toBe(204);
+      expect((await http().post('/api/v1/auth/refresh').set('Cookie', refreshCookieOf(t3))).status).toBe(401);
+    });
+
     it('dùng lại token cũ (ngoài cửa sổ đồng thời) → thu hồi MỌI phiên của user (cả thiết bị khác)', async () => {
       const u = await registerAndLogin(app, UserRole.CANDIDATE);
       const other = await http().post('/api/v1/auth/login').send({ email: u.user.email, password: 'Matkhau123' });

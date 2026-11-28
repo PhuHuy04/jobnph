@@ -57,6 +57,16 @@ describe('axios client — tự gắn token và tự làm mới phiên', () => {
     expect(useAuthStore.getState()).toMatchObject({ status: 'guest', accessToken: null, user: null });
   });
 
+  it('máy chủ tạm lỗi (503) khi làm mới phiên → KHÔNG đăng xuất (giữ trang + nội dung đang soạn), request báo lỗi', async () => {
+    useAuthStore.getState().setSession(session('old'));
+    server.use(
+      http.post('/api/v1/auth/refresh', () => HttpResponse.json({ statusCode: 503, error: 'SERVICE_UNAVAILABLE', message: 'Bảo trì' }, { status: 503 })),
+      http.get('/api/v1/private', () => HttpResponse.json({ statusCode: 401, error: 'UNAUTHORIZED', message: 'x' }, { status: 401 })),
+    );
+    await expect(api.get('/private')).rejects.toBeTruthy();
+    expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', accessToken: 'old' });
+  });
+
   it('401 từ /auth/login KHÔNG kích hoạt refresh (sai mật khẩu không phải hết phiên)', async () => {
     let refreshCalls = 0;
     server.use(

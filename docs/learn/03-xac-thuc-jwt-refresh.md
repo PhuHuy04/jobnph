@@ -62,7 +62,7 @@ Bản Kế hoạch 1 trả **401** cho request trùng, Kế hoạch 2 đổi san
 2. Người dùng bấm F5 lần nữa **trước khi response về** → trình duyệt hủy request, **không bao giờ nhận cookie mới**.
 3. Lần tải tiếp theo gửi cookie cũ → 409 → thử lại vẫn cookie cũ → đăng xuất.
 
-Cách "từ chối" chỉ đúng khi request kia chắc chắn về tới nơi — điều không thể đảm bảo trên mạng thật. Nên trong 20 giây, cookie cũ vẫn đổi được phiên mới. Đánh đổi bảo mật: ai cầm được token cũ có 20 giây để dùng — chấp nhận được (Auth0 cũng làm vậy) và **không vượt được đăng xuất** nhờ kiểm tra family.
+Cách "từ chối" chỉ đúng khi request kia chắc chắn về tới nơi — điều không thể đảm bảo trên mạng thật. Nên trong 20 giây, cookie cũ vẫn đổi được phiên mới. Đánh đổi bảo mật: ai cầm được token cũ có 20 giây để dùng (Auth0 cũng chấp nhận mức này). Nhưng **không vượt được đăng xuất**: reviewer độc lập chỉ ra rằng cửa sổ 20 giây có thể sinh token "anh em" cùng family, nên **đăng xuất thu hồi cả family** (`revokeFamilyOf`). Mọi lần cấp token đều kiểm tra family còn sống, cả trước và sau khi cấp, để một lần đăng xuất chen vào đúng giữa cũng không lọt.
 
 Xem `TokenService.rotate()`, `token.service.spec.ts` và `hardening.e2e-spec.ts` › "Refresh token đồng thời" (2 tab, response bị mất, phát lại sau đăng xuất), cộng E2E `apps/web/e2e/session.spec.ts`.
 

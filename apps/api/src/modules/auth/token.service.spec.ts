@@ -86,6 +86,14 @@ describe('TokenService', () => {
     await expect(service.rotate(first.token, meta)).rejects.toBeInstanceOf(InvalidRefreshTokenError);
   });
 
+  it('đăng xuất bằng 1 token thu hồi CẢ family (kể cả token anh em sinh trong 20 giây)', async () => {
+    const first = await service.issue(7, meta);
+    const second = await service.rotate(first.token, meta);
+    const sibling = await service.rotate(first.token, meta);
+    await service.revokeFamilyOf(second.token);
+    await expect(service.rotate(sibling.token, meta)).rejects.toBeInstanceOf(InvalidRefreshTokenError);
+  });
+
   it('dùng lại token đã xoay từ lâu → ReuseDetectedError và thu hồi MỌI token của user', async () => {
     const first = await service.issue(7, meta);
     const otherDevice = await service.issue(7, meta); // phiên đăng nhập khác

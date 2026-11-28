@@ -58,7 +58,8 @@ export const jobLocationSchema = z.object({
 
 /**
  * `today` truyền vào (ngày giờ VN) để test được và để luật hạn nộp giống hệt server.
- * `originalDueDate`: khi sửa tin mà không đổi hạn nộp thì không kiểm tra lại (backend cũng vậy).
+ * `originalDueDate`: chỉ truyền cho tin ĐANG ĐĂNG — không đổi hạn nộp thì không kiểm tra lại (đúng như backend).
+ * Tin nháp/bị từ chối: backend luôn kiểm tra lại hạn → đừng truyền.
  */
 export function jobFormSchema(today: string, opts: { originalDueDate?: string | null } = {}) {
   return z

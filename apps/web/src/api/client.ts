@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
+import { apiStatus } from './errors';
 import type { LoginResponse } from './schemas/auth';
 
 const BASE_URL = '/api/v1';
@@ -52,8 +53,11 @@ api.interceptors.response.use(undefined, async (error: AxiosError) => {
   config._retried = true; // mỗi request chỉ được phát lại 1 lần → không lặp vô hạn
   try {
     useAuthStore.getState().setSession(await refreshSession());
-  } catch {
-    useAuthStore.getState().clear();
+  } catch (refreshError) {
+    // Chỉ đăng xuất khi server KHẲNG ĐỊNH phiên hết (401/403). Lỗi mạng / 5xx tạm thời → giữ nguyên
+    // trạng thái để người dùng không mất trang và nội dung đang soạn; request này báo lỗi, thử lại sau.
+    const status = apiStatus(refreshError);
+    if (status === 401 || status === 403) useAuthStore.getState().clear();
     throw error;
   }
   return api(config); // interceptor request sẽ gắn token mới

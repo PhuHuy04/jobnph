@@ -68,4 +68,27 @@ describe('Chi tiết hồ sơ ứng viên (NTD)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu ghi chú' }));
     await vi.waitFor(() => expect(note).toEqual({ note: 'Gọi lại thứ 2' }));
   });
+
+  it('mở hồ sơ (backend tự chuyển "đã xem") → danh sách ứng viên + số đếm theo trạng thái được làm mới', async () => {
+    server.use(http.get('/api/v1/employer/applications/:id', () => HttpResponse.json(detail({ status: 'VIEWED' }))));
+    const { queryClient } = renderWithProviders(<EmployerApplicationDetailPage />, opts);
+    queryClient.setQueryData(['employer', 'applicants', 101, {}], { items: [], meta: {} });
+    await screen.findByRole('heading', { name: 'Lê Thị C' });
+    await vi.waitFor(() => expect(queryClient.getQueryState(['employer', 'applicants', 101, {}])?.isInvalidated).toBe(true));
+  });
+
+  it('đổi trạng thái gặp 409 (hồ sơ đã đổi ở nơi khác) → tải lại hồ sơ để nút đúng trạng thái mới', async () => {
+    let gets = 0;
+    server.use(
+      http.get('/api/v1/employer/applications/:id', () => (gets++, HttpResponse.json(detail()))),
+      http.patch('/api/v1/employer/applications/:id/status', () =>
+        HttpResponse.json({ statusCode: 409, error: 'CONFLICT', message: 'Không thể chuyển hồ sơ từ HIRED sang INTERVIEW' }, { status: 409 }),
+      ),
+    );
+    renderWithProviders(<EmployerApplicationDetailPage />, opts);
+    await userEvent.click(await screen.findByRole('button', { name: 'Mời phỏng vấn' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    expect(await screen.findByText('Không thể chuyển hồ sơ từ HIRED sang INTERVIEW')).toBeInTheDocument();
+    await vi.waitFor(() => expect(gets).toBeGreaterThanOrEqual(2));
+  });
 });

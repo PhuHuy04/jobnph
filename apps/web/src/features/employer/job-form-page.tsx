@@ -147,7 +147,8 @@ function EditJob({ id, verified }: { id: number; verified: boolean }) {
           mode="edit"
           initial={toFormInput(j)}
           initialSkills={j.skills}
-          originalDueDate={j.dueDate}
+          // Backend chỉ bỏ qua kiểm tra hạn nộp khi tin ĐANG ĐĂNG và không đổi hạn; tin nháp/bị từ chối luôn kiểm tra lại
+          originalDueDate={j.status === 'PUBLISHED' ? j.dueDate : undefined}
           canSubmitForReview={verified && canSubmit}
           showSubmitButton={canSubmit}
           submitting={save.isPending}
