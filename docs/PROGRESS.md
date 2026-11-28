@@ -21,8 +21,8 @@
 | 3 | Đăng ký/đăng nhập, refresh token, phân quyền | ✅ | unit 5/5 · e2e 22/22 |
 | 4 | Ngành nghề, kỹ năng | ✅ | unit 5/5 · e2e 8/8 |
 | 5 | Hồ sơ ứng viên, lưu file | ✅ | unit 6/6 · e2e 10/10 |
-| 6 | CV upload | ⏭️ | |
-| 7 | Công ty, duyệt công ty | ⬜ | |
+| 6 | CV upload | ✅ | e2e 9/9 |
+| 7 | Công ty, duyệt công ty | ⏭️ | |
 | 8 | Tin tuyển dụng, tìm kiếm, cron hết hạn | ⬜ | |
 | 9 | Ứng tuyển, transaction, thông báo | ⬜ | |
 | 10 | Lưu việc làm, quản trị người dùng | ⬜ | |
@@ -37,12 +37,13 @@
 - **Task 3** — Bảng `users`, `refresh_tokens`, `email_tokens`; đăng ký, đăng nhập, refresh xoay vòng + phát hiện dùng lại (thu hồi cả family), đăng xuất, xác minh email, gửi lại mail (1 lần/phút), quên/đặt lại mật khẩu, chặn sai mật khẩu 5 lần/15 phút, guard JWT toàn cục (kiểm tra khóa tài khoản mỗi request), `@Roles`, `@RequireVerifiedEmail`, gửi mail (Mailpit/Gmail), cron dọn token.
 - **Task 4** — Ngành nghề dạng cây 2 cấp (`GET /categories` + CRUD admin, chặn cấp 3, chặn xóa khi còn ngành con/đang dùng), kỹ năng (`GET /skills?q=` tìm không dấu bằng trigram + CRUD admin, trùng tên → 409), hàm `toSlug`/`uniqueSlug`/`normalizeKeyword`.
 - **Task 5** — Bảng `candidate_profiles` (tạo trong cùng transaction khi đăng ký ứng viên), `GET/PATCH /candidates/me` (kiểm tra SĐT, phường thuộc tỉnh, đồng bộ họ tên sang `users`), upload avatar; `StorageService` lưu file theo uuid, kiểm tra magic bytes, chặn path traversal; ảnh public tại `/uploads/avatar|logo|cover`, CV không public.
+- **Task 6** — Bảng `cvs` (partial unique index: tối đa 1 CV mặc định), `POST/GET/PATCH/DELETE /cvs`, `POST /cvs/:id/default`, `GET /cvs/:id/file` (stream PDF inline, giữ tên tiếng Việt); tối đa 10 CV; CV đầu tiên tự là mặc định, xóa CV mặc định → CV mới nhất lên thay; khóa advisory lock theo ứng viên chống race; CV của người khác → 404.
 
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Task 6** — Quản lý CV upload: tối đa 10 CV, CV mặc định, xóa mềm, tải PDF có kiểm tra quyền.
+- **Task 7** — Công ty: NTD tạo/sửa hồ sơ công ty, logo/ảnh bìa, nhiều địa chỉ; admin duyệt/từ chối; trang công ty công khai.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
