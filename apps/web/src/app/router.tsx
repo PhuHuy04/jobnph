@@ -64,7 +64,7 @@ export const routes: RouteObject[] = [
           {
             element: <DashboardLayout role="EMPLOYER" />,
             children: [
-              { index: true, element: <Navigate to="tin-tuyen-dung" replace /> },
+              { index: true, ...page(() => import('@/features/employer/dashboard-page'), 'EmployerDashboardPage') },
               { path: 'cong-ty', ...page(() => import('@/features/employer/company-page'), 'CompanyPage') },
               { path: 'tin-tuyen-dung', ...page(() => import('@/features/employer/jobs-page'), 'EmployerJobsPage') },
               { path: 'tin-tuyen-dung/moi', ...page(() => import('@/features/employer/job-form-page'), 'JobFormPage') },
@@ -84,7 +84,7 @@ export const routes: RouteObject[] = [
           {
             element: <DashboardLayout role="ADMIN" />,
             children: [
-              { index: true, element: <Navigate to="cong-ty" replace /> },
+              { index: true, ...page(() => import('@/features/admin/dashboard-page'), 'AdminDashboardPage') },
               { path: 'cong-ty', ...page(() => import('@/features/admin/companies-page'), 'AdminCompaniesPage') },
               { path: 'tin-tuyen-dung', ...page(() => import('@/features/admin/jobs-page'), 'AdminJobsPage') },
               { path: 'tin-tuyen-dung/:id', ...page(() => import('@/features/admin/job-review-page'), 'AdminJobReviewPage') },

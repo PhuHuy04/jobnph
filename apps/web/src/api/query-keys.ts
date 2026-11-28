@@ -48,6 +48,7 @@ export const qk = {
     applicants: (jobId: number, params: object) => ['employer', 'applicants', jobId, params] as const,
     application: (id: number) => ['employer', 'application', id] as const,
     interviews: (params: object) => ['employer', 'interviews', params] as const,
+    stats: (days: number) => ['employer', 'stats', days] as const,
   },
   admin: {
     all: ['admin'] as const,
@@ -56,5 +57,6 @@ export const qk = {
     job: (id: number) => ['admin', 'job', id] as const,
     users: (params: object) => ['admin', 'users', params] as const,
     reviews: (params: object) => ['admin', 'reviews', params] as const,
+    stats: (days: number) => ['admin', 'stats', days] as const,
   },
 };

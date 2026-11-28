@@ -1,25 +1,21 @@
 import { CalendarClock, Link2, MapPin } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Interview } from '@/api/schemas/applications';
 import { Badge } from '@/components/ui/badge';
+import { INTERVIEW_MODE_LABEL, isActiveInterview } from '@/lib/interviews';
 import { formatVnDateTime } from '@/lib/vn-date';
-
-export const INTERVIEW_MODE_LABEL = { ONLINE: 'Online', ONSITE: 'Tại công ty' } as const;
-
-/** Lịch còn hiệu lực và chưa diễn ra → còn dời/hủy được. */
-export const isActiveInterview = (iv: Pick<Interview, 'status' | 'scheduledAt'>, now = Date.now()) =>
-  iv.status === 'SCHEDULED' && new Date(iv.scheduledAt).getTime() > now;
 
 type Props = { interviews: Interview[]; actions?: (iv: Interview) => ReactNode; empty?: string };
 
 /** Danh sách lịch phỏng vấn của 1 hồ sơ (dùng cho cả ứng viên và NTD). */
 export function InterviewList({ interviews, actions, empty = 'Chưa có lịch phỏng vấn.' }: Props) {
+  const [now] = useState(() => Date.now()); // "bây giờ" cố định cho lần hiển thị này
   if (!interviews.length) return <p className="text-sm text-slate-500">{empty}</p>;
   return (
     <ul className="space-y-3" aria-label="Lịch phỏng vấn">
       {interviews.map((iv) => {
         const cancelled = iv.status === 'CANCELLED';
-        const past = !cancelled && new Date(iv.scheduledAt).getTime() <= Date.now();
+        const past = !cancelled && new Date(iv.scheduledAt).getTime() <= now;
         return (
           <li key={iv.id} className={`rounded-lg border p-3 text-sm ${cancelled ? 'border-slate-200 bg-slate-50 text-slate-500' : 'border-brand-100 bg-brand-50/40'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -50,7 +46,7 @@ export function InterviewList({ interviews, actions, empty = 'Chưa có lịch p
             </p>
             {iv.note && <p className="mt-1 whitespace-pre-line text-slate-600">{iv.note}</p>}
             {cancelled && iv.cancelReason && <p className="mt-1 text-red-700">Lý do hủy: {iv.cancelReason}</p>}
-            {actions && isActiveInterview(iv) && <div className="mt-2 flex gap-2">{actions(iv)}</div>}
+            {actions && isActiveInterview(iv, now) && <div className="mt-2 flex gap-2">{actions(iv)}</div>}
           </li>
         );
       })}

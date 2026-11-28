@@ -7,6 +7,7 @@ import {
   FileText,
   FolderTree,
   Heart,
+  LayoutDashboard,
   Send,
   Star,
   Tags,
@@ -29,12 +30,14 @@ const NAV: Record<UserRole, NavItem[]> = {
     { to: '/ung-vien/thong-bao', label: 'Thông báo', icon: Bell },
   ],
   EMPLOYER: [
+    { to: '/nha-tuyen-dung', label: 'Tổng quan', icon: LayoutDashboard },
     { to: '/nha-tuyen-dung/tin-tuyen-dung', label: 'Tin tuyển dụng', icon: Briefcase },
     { to: '/nha-tuyen-dung/lich-phong-van', label: 'Lịch phỏng vấn', icon: CalendarDays },
     { to: '/nha-tuyen-dung/cong-ty', label: 'Hồ sơ công ty', icon: Building2 },
     { to: '/nha-tuyen-dung/thong-bao', label: 'Thông báo', icon: Bell },
   ],
   ADMIN: [
+    { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard },
     { to: '/admin/cong-ty', label: 'Duyệt công ty', icon: Building2 },
     { to: '/admin/tin-tuyen-dung', label: 'Duyệt tin', icon: Briefcase },
     { to: '/admin/danh-gia', label: 'Đánh giá', icon: Star },

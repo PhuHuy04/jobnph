@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { getEmployerInterviews } from '@/api/endpoints/employer';
 import { qk } from '@/api/query-keys';
 import type { EmployerInterviewItem } from '@/api/schemas/applications';
-import { INTERVIEW_MODE_LABEL } from '@/components/shared/interview-list';
+import { INTERVIEW_MODE_LABEL } from '@/lib/interviews';
 import { Badge } from '@/components/ui/badge';
 import { Card, PageTitle } from '@/components/ui/card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
