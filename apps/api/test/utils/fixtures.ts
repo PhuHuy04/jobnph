@@ -27,3 +27,16 @@ export function webpBuffer(size = 200): Buffer {
 export const fakePdf = () => Buffer.from('Đây không phải PDF, chỉ là file text đổi đuôi');
 
 export const MB = 1024 * 1024;
+
+/** Dữ liệu CV online hợp lệ (giống form tạo CV ở frontend). */
+export function cvBuilderData(over: Record<string, unknown> = {}) {
+  return {
+    personal: { fullName: 'Nguyễn Văn Ánh', title: 'Kỹ sư phần mềm', email: 'anh@example.com', phone: '0912345678', address: 'Cầu Giấy, Hà Nội', dob: '2000-05-20', website: 'https://github.com/anh' },
+    objective: 'Trở thành kỹ sư backend vững vàng trong 2 năm tới.',
+    experiences: [{ company: 'Công ty ABC', position: 'Lập trình viên NodeJS', startDate: '2023-01', endDate: null, description: 'Xây dựng API tuyển dụng.' }],
+    educations: [{ school: 'Đại học Thăng Long', major: 'Khoa học máy tính', startDate: '2019-09', endDate: '2023-06' }],
+    skills: [{ name: 'NestJS', level: 4 }, { name: 'PostgreSQL', level: 3 }],
+    projects: [{ name: 'JobNPH', role: 'Fullstack', description: 'Nền tảng tuyển dụng.', link: 'https://jobnph.example.com' }],
+    ...over,
+  };
+}
