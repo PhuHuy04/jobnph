@@ -6,9 +6,11 @@ import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmOptions } from './config/typeorm.config.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CategoriesModule } from './modules/categories/categories.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LocationsModule } from './modules/locations/locations.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
+import { SkillsModule } from './modules/skills/skills.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -28,6 +30,8 @@ import { UsersModule } from './modules/users/users.module.js';
     AuthModule,
     HealthModule,
     LocationsModule,
+    CategoriesModule,
+    SkillsModule,
     AdminModule,
   ],
 })

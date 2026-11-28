@@ -19,8 +19,8 @@
 | 1 | Khung monorepo, API khởi động, hạ tầng test | ✅ | unit 3/3 · e2e 6/6 |
 | 2 | Nền tảng DB, enum, tỉnh/phường | ✅ | e2e 9/9 |
 | 3 | Đăng ký/đăng nhập, refresh token, phân quyền | ✅ | unit 5/5 · e2e 22/22 |
-| 4 | Ngành nghề, kỹ năng | ⏭️ | |
-| 5 | Hồ sơ ứng viên, lưu file | ⬜ | |
+| 4 | Ngành nghề, kỹ năng | ✅ | unit 5/5 · e2e 8/8 |
+| 5 | Hồ sơ ứng viên, lưu file | ⏭️ | |
 | 6 | CV upload | ⬜ | |
 | 7 | Công ty, duyệt công ty | ⬜ | |
 | 8 | Tin tuyển dụng, tìm kiếm, cron hết hạn | ⬜ | |
@@ -35,12 +35,13 @@
 - **Task 1** — Monorepo `jobnph/` (npm workspaces), NestJS 12 trong `apps/api`, cấu hình toàn cục (prefix `/api/v1`, ValidationPipe, helmet, CORS, cookie), bộ lọc lỗi tiếng Việt, Swagger `/docs`, health check, phân trang dùng chung, hạ tầng test e2e với PostgreSQL thật, `infra/docker-compose.dev.yml` (Postgres 17 + Mailpit).
 - **Task 2** — `BaseAuditEntity` (cột audit + xóa mềm), toàn bộ enum nghiệp vụ, migration đầu tiên (citext, unaccent, pg_trgm, hàm `immutable_unaccent`), 34 tỉnh + 3.321 phường/xã, API địa giới có cache 1 ngày, lệnh `migration:run/revert/show`.
 - **Task 3** — Bảng `users`, `refresh_tokens`, `email_tokens`; đăng ký, đăng nhập, refresh xoay vòng + phát hiện dùng lại (thu hồi cả family), đăng xuất, xác minh email, gửi lại mail (1 lần/phút), quên/đặt lại mật khẩu, chặn sai mật khẩu 5 lần/15 phút, guard JWT toàn cục (kiểm tra khóa tài khoản mỗi request), `@Roles`, `@RequireVerifiedEmail`, gửi mail (Mailpit/Gmail), cron dọn token.
+- **Task 4** — Ngành nghề dạng cây 2 cấp (`GET /categories` + CRUD admin, chặn cấp 3, chặn xóa khi còn ngành con/đang dùng), kỹ năng (`GET /skills?q=` tìm không dấu bằng trigram + CRUD admin, trùng tên → 409), hàm `toSlug`/`uniqueSlug`/`normalizeKeyword`.
 
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Task 4** — Ngành nghề (cây 2 cấp) và kỹ năng: API công khai + CRUD cho admin, hàm tạo slug tiếng Việt.
+- **Task 5** — Hồ sơ ứng viên (tạo cùng transaction khi đăng ký), dịch vụ lưu file kiểm tra magic bytes, upload avatar.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
