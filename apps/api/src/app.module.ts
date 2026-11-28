@@ -16,6 +16,7 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
 import { LocationsModule } from './modules/locations/locations.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { SavedJobsModule } from './modules/saved-jobs/saved-jobs.module.js';
 import { SkillsModule } from './modules/skills/skills.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -45,6 +46,7 @@ import { UsersModule } from './modules/users/users.module.js';
     JobsModule,
     NotificationsModule,
     ApplicationsModule,
+    SavedJobsModule,
     SkillsModule,
     AdminModule,
   ],

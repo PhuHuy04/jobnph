@@ -23,6 +23,9 @@ export class User extends BaseAuditEntity {
   @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
   emailVerifiedAt: Date | null;
 
+  @Column({ name: 'locked_reason', type: 'text', nullable: true })
+  lockedReason: string | null;
+
   @Column({ name: 'last_login_at', type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 }

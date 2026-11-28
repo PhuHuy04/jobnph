@@ -25,8 +25,8 @@
 | 7 | Công ty, duyệt công ty | ✅ | e2e 13/13 |
 | 8 | Tin tuyển dụng, tìm kiếm, cron hết hạn | ✅ | unit 13/13 · e2e 32/32 |
 | 9 | Ứng tuyển, transaction, thông báo | ✅ | unit 21/21 · e2e 20/20 |
-| 10 | Lưu việc làm, quản trị người dùng | ⏭️ | |
-| 11 | Seed dữ liệu demo, README | ⬜ | |
+| 10 | Lưu việc làm, quản trị người dùng | ✅ | e2e 11/11 |
+| 11 | Seed dữ liệu demo, README | ⏭️ | |
 | 12 | CI, rà soát cuối KH1 | ⬜ | |
 
 ---
@@ -41,12 +41,13 @@
 - **Task 7** — Bảng `companies`, `company_addresses`, `company_members`; NTD (đã xác minh email) tạo công ty → OWNER, sửa hồ sơ (REJECTED/đổi tên-MST khi VERIFIED → về PENDING), logo/ảnh bìa, thay 1–10 địa chỉ; trang công khai chỉ hiện công ty VERIFIED (không lộ MST), tìm theo tên không dấu + lọc tỉnh; admin duyệt/từ chối (khóa dòng chống duyệt trùng, gửi mail cho chủ công ty); mô tả HTML được lọc chống XSS.
 - **Task 8** — Bảng `jobs` (cột `search_vector` sinh tự động, CHECK lương, 8 index), `job_locations`, `job_skills`; máy trạng thái tin + unit test; NTD tạo/sửa/gửi duyệt/đóng/nhân bản/xóa nháp; admin duyệt/từ chối (khóa dòng, gửi mail); tìm kiếm không dấu (full-text + trigram) với 8 bộ lọc và 3 kiểu sắp xếp; chi tiết tin + đếm lượt xem chống F5; tin liên quan; cron hết hạn theo giờ VN; số đo `EXPLAIN ANALYZE` thật trên 200k tin trong tài liệu học.
 - **Task 9** — Bảng `applications` (UNIQUE job+ứng viên), `application_status_history`, `notifications`; máy trạng thái hồ sơ + unit test; ứng viên nộp (chép CV snapshot, transaction, báo cho NTD), xem danh sách/chi tiết + dòng thời gian, rút hồ sơ; NTD xem hồ sơ theo tin (đếm theo trạng thái), mở hồ sơ tự chuyển VIEWED, đổi trạng thái trong transaction có khóa dòng, ghi chú nội bộ, tải CV đã nộp; API thông báo; thông báo khi duyệt công ty/tin. Test chứng minh: 2 request cùng lúc → [201, 409]; lỗi giữa chừng → rollback toàn bộ.
+- **Task 10** — Bảng `saved_jobs` (lưu idempotent bằng `ON CONFLICT DO NOTHING`), `GET/PUT/DELETE /saved-jobs`, `/saved-jobs/ids`, cờ `isOpen` khi tin đã đóng/hết hạn; admin `GET /admin/users` (lọc vai trò/trạng thái, tìm tên không dấu hoặc email), khóa (có lý do, thu hồi mọi phiên, không khóa được admin), mở khóa.
 
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Task 10** — Lưu việc làm, quản trị người dùng (khóa/mở khóa, thu hồi phiên đăng nhập).
+- **Task 11** — Seed dữ liệu demo (tài khoản 3 vai trò, ~200 công ty, ~3.000 tin, ~5.000 ứng viên, ~12.000 hồ sơ có lịch sử hợp lệ) và README hướng dẫn chạy.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
@@ -57,3 +58,4 @@
 - Giới hạn kích thước 2 tầng: Multer chặn cứng 10 MB, service kiểm tra 2 MB/5 MB để trả thông báo tiếng Việt (400 thay vì 413).
 - node-pg mặc định đổi cột `date` thành Date theo giờ máy chủ → cấu hình giữ nguyên chuỗi 'YYYY-MM-DD' (`src/config/pg-types.ts`).
 - Khi NTD mở hồ sơ (VIEWED) ứng viên cũng được báo "NTD đã xem hồ sơ" — giống TopCV.
+- Thêm cột `users.locked_reason` để lưu lý do khóa tài khoản.
