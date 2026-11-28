@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmOptions } from './config/typeorm.config.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LocationsModule } from './modules/locations/locations.module.js';
+import { MailModule } from './modules/mail/mail.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -17,8 +22,13 @@ import { LocationsModule } from './modules/locations/locations.module.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => typeOrmOptions(config.getOrThrow('DATABASE_URL')),
     }),
+    ScheduleModule.forRoot(),
+    MailModule,
+    UsersModule,
+    AuthModule,
     HealthModule,
     LocationsModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

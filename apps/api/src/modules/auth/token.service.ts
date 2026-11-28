@@ -1,0 +1,79 @@
+import { Injectable } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
+import { LessThan, Repository } from 'typeorm';
+import { randomToken, sha256 } from '../../common/utils/hash.js';
+import { RefreshToken } from './entities/refresh-token.entity.js';
+
+export { sha256 };
+
+export const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
+
+export class InvalidRefreshTokenError extends Error {}
+/** Token đã bị xoay mà vẫn có người dùng lại → dấu hiệu bị đánh cắp. */
+export class ReuseDetectedError extends Error {}
+
+type Meta = { ip?: string | null; userAgent?: string | null };
+
+@Injectable()
+export class TokenService {
+  constructor(@InjectRepository(RefreshToken) private readonly repo: Repository<RefreshToken>) {}
+
+  /** Phát refresh token mới. familyId không truyền = lần đăng nhập mới. */
+  async issue(userId: number, meta: Meta, familyId: string = randomUUID()) {
+    const token = randomToken();
+    const row = await this.repo.save(
+      this.repo.create({
+        userId,
+        tokenHash: sha256(token),
+        familyId,
+        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+        ip: meta.ip ?? null,
+        userAgent: meta.userAgent ?? null,
+      }),
+    );
+    return { token, row };
+  }
+
+  /**
+   * Xoay vòng: token cũ bị thu hồi, phát token mới cùng family.
+   * Token cũ đã bị thu hồi mà vẫn được gửi lên → thu hồi TOÀN BỘ family.
+   */
+  async rotate(token: string, meta: Meta): Promise<{ token: string; userId: number }> {
+    const current = await this.repo.findOne({ where: { tokenHash: sha256(token) } });
+    if (!current) throw new InvalidRefreshTokenError();
+    if (current.revokedAt) {
+      await this.revokeFamily(current.familyId);
+      throw new ReuseDetectedError();
+    }
+    if (current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
+
+    const next = await this.issue(current.userId, meta, current.familyId);
+    current.revokedAt = new Date();
+    current.replacedById = next.row.id;
+    await this.repo.save(current);
+    return { token: next.token, userId: current.userId };
+  }
+
+  async revoke(token: string): Promise<void> {
+    await this.repo.update({ tokenHash: sha256(token) }, { revokedAt: new Date() });
+  }
+
+  async revokeFamily(familyId: string): Promise<void> {
+    await this.repo.update({ familyId }, { revokedAt: new Date() });
+  }
+
+  async revokeAllForUser(userId: number): Promise<void> {
+    await this.repo.update({ userId }, { revokedAt: new Date() });
+  }
+
+  /** 3h sáng mỗi ngày: dọn token đã hết hạn quá 1 ngày. */
+  @Cron('0 3 * * *', { timeZone: 'Asia/Ho_Chi_Minh' })
+  async purgeExpired(): Promise<number> {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const r = await this.repo.delete({ expiresAt: LessThan(cutoff) });
+    await this.repo.manager.query(`DELETE FROM email_tokens WHERE expires_at < $1`, [cutoff]);
+    return r.affected ?? 0;
+  }
+}

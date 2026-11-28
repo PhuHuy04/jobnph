@@ -2,8 +2,10 @@ import { Controller, Get, NotFoundException, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
+import { Public } from '../../common/decorators/public.decorator.js';
 
 @ApiTags('Health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly ds: DataSource) {}

@@ -11,6 +11,8 @@ export const API_PREFIX = 'api/v1';
 export function configureApp(app: INestApplication): INestApplication {
   const config = app.get(ConfigService);
   app.setGlobalPrefix(API_PREFIX);
+  // Chạy sau Nginx: tin header X-Forwarded-For của 1 proxy để req.ip là IP thật của người dùng
+  (app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void }).set('trust proxy', 1);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cookieParser());
   app.enableCors({ origin: config.get<string>('APP_URL'), credentials: true });

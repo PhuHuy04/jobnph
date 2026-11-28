@@ -1,0 +1,46 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import nodemailer, { type Transporter } from 'nodemailer';
+
+export type MailInput = { to: string; subject: string; html: string };
+
+/**
+ * Gửi email qua SMTP (dev: Mailpit, prod: Gmail + App Password).
+ * Khi NODE_ENV=test: không gửi thật, chỉ ghi vào `outbox` để test kiểm tra.
+ */
+@Injectable()
+export class MailService {
+  private readonly logger = new Logger(MailService.name);
+  readonly outbox: MailInput[] = [];
+  private readonly transporter: Transporter | null;
+  private readonly from: string;
+
+  constructor(config: ConfigService) {
+    this.from = config.get('MAIL_FROM', 'JobNPH <no-reply@jobnph.local>');
+    if (config.get('NODE_ENV') === 'test') {
+      this.transporter = null;
+    } else {
+      const port = Number(config.get('SMTP_PORT', 1025));
+      const user = config.get<string>('SMTP_USER');
+      this.transporter = nodemailer.createTransport({
+        host: config.get('SMTP_HOST', 'localhost'),
+        port,
+        secure: port === 465,
+        auth: user ? { user, pass: config.get<string>('SMTP_PASS') } : undefined,
+      });
+    }
+  }
+
+  /** Không bao giờ ném lỗi ra ngoài: lỗi gửi mail không được làm hỏng nghiệp vụ chính. */
+  async send(input: MailInput): Promise<void> {
+    if (!this.transporter) {
+      this.outbox.push(input);
+      return;
+    }
+    try {
+      await this.transporter.sendMail({ from: this.from, ...input });
+    } catch (e) {
+      this.logger.error(`Gửi mail tới ${input.to} thất bại: ${(e as Error).message}`);
+    }
+  }
+}
