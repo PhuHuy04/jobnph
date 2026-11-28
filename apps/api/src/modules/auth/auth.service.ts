@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -22,6 +23,9 @@ import { EmailToken } from './entities/email-token.entity.js';
 import { LoginAttemptsService } from './login-attempts.service.js';
 import { ConcurrentRefreshError, InvalidRefreshTokenError, ReuseDetectedError, TokenService } from './token.service.js';
 import { RateLimiter } from '../../common/utils/rate-limiter.js';
+
+/** Mã lỗi khi 2 request refresh cùng lúc (frontend dựa vào mã này để thử lại). */
+export const REFRESH_CONFLICT_CODE = 'CONCURRENT_REFRESH';
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 30 * 60 * 1000;
@@ -130,7 +134,12 @@ export class AuthService {
         user: this.toPublic(user),
       };
     } catch (e) {
-      if (e instanceof InvalidRefreshTokenError || e instanceof ReuseDetectedError || e instanceof ConcurrentRefreshError) {
+      if (e instanceof ConcurrentRefreshError) {
+        // Gửi trùng do nhiều tab/StrictMode cùng làm mới: request kia đã nhận cookie mới.
+        // Trả 409 để frontend thử lại sau giây lát, KHÔNG phải đăng xuất.
+        throw new ConflictException({ message: 'Phiên đang được làm mới, vui lòng thử lại', code: REFRESH_CONFLICT_CODE });
+      }
+      if (e instanceof InvalidRefreshTokenError || e instanceof ReuseDetectedError) {
         throw new UnauthorizedException('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại');
       }
       throw e;

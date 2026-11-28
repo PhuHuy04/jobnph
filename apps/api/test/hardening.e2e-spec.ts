@@ -69,7 +69,7 @@ describe('Gia cố sau review (e2e)', () => {
   });
 
   describe('Refresh token đồng thời', () => {
-    it('2 lần refresh cùng lúc bằng 1 cookie → đúng 1 thành công, phiên vẫn dùng tiếp được', async () => {
+    it('2 lần refresh cùng lúc bằng 1 cookie → 1 thành công, 1 nhận 409 CONCURRENT_REFRESH và KHÔNG bị xóa cookie', async () => {
       const u = await registerAndLogin(app, UserRole.CANDIDATE);
       const [a, b] = await Promise.all([
         http().post('/api/v1/auth/refresh').set('Cookie', u.refreshCookie),
@@ -77,7 +77,12 @@ describe('Gia cố sau review (e2e)', () => {
       ]);
       const ok = [a, b].filter((r) => r.status === 200);
       expect(ok).toHaveLength(1);
-      expect([a, b].map((r) => r.status).sort((x, y) => x - y)).toEqual([200, 401]);
+      expect([a, b].map((r) => r.status).sort((x, y) => x - y)).toEqual([200, 409]);
+      const conflict = [a, b].find((r) => r.status === 409)!;
+      expect(conflict.body.error).toBe('CONCURRENT_REFRESH');
+      // Nếu xóa cookie ở đây, trình duyệt sẽ mất luôn cookie mới của request thắng → bị đăng xuất
+      const setCookie = ([] as string[]).concat(conflict.headers['set-cookie'] ?? []).join(';');
+      expect(setCookie).not.toContain('refresh_token=;');
       const next = await http().post('/api/v1/auth/refresh').set('Cookie', refreshCookieOf(ok[0]));
       expect(next.status).toBe(200);
     });

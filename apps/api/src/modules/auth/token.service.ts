@@ -19,6 +19,9 @@ export class ConcurrentRefreshError extends Error {}
 /** Token vừa bị xoay trong khoảng này mà bị gửi lại → coi là gửi trùng do đồng thời. */
 export const CONCURRENT_GRACE_MS = 20_000;
 
+/** Chỉ thu hồi token còn hiệu lực: không ghi đè thời điểm/lý do của token đã xoay trước đó. */
+const REVOKE = () => ({ revokedAt: new Date(), revokeReason: 'REVOKED' as const });
+
 type Meta = { ip?: string | null; userAgent?: string | null };
 
 @Injectable()
@@ -50,11 +53,13 @@ export class TokenService {
    */
   async rotate(token: string, meta: Meta): Promise<{ token: string; userId: number }> {
     const tokenHash = sha256(token);
-    const claimed = await this.repo.update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date() });
+    const claimed = await this.repo.update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date(), revokeReason: 'ROTATED' });
     const current = await this.repo.findOne({ where: { tokenHash } });
     if (!current) throw new InvalidRefreshTokenError();
 
     if (!claimed.affected) {
+      // Token đã bị thu hồi chủ động (đăng xuất, đổi mật khẩu, bị khóa) → chỉ là token hết hiệu lực
+      if (current.revokeReason !== 'ROTATED') throw new InvalidRefreshTokenError();
       const sinceRevoked = Date.now() - (current.revokedAt?.getTime() ?? 0);
       if (sinceRevoked < CONCURRENT_GRACE_MS) throw new ConcurrentRefreshError();
       await this.revokeAllForUser(current.userId);
@@ -68,15 +73,15 @@ export class TokenService {
   }
 
   async revoke(token: string): Promise<void> {
-    await this.repo.update({ tokenHash: sha256(token) }, { revokedAt: new Date() });
+    await this.repo.update({ tokenHash: sha256(token), revokedAt: IsNull() }, REVOKE());
   }
 
   async revokeFamily(familyId: string): Promise<void> {
-    await this.repo.update({ familyId }, { revokedAt: new Date() });
+    await this.repo.update({ familyId, revokedAt: IsNull() }, REVOKE());
   }
 
   async revokeAllForUser(userId: number): Promise<void> {
-    await this.repo.update({ userId }, { revokedAt: new Date() });
+    await this.repo.update({ userId, revokedAt: IsNull() }, REVOKE());
   }
 
   /** 3h sáng mỗi ngày: dọn token đã hết hạn quá 1 ngày. */

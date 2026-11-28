@@ -83,6 +83,11 @@ export class ApplicationsService {
     }
   }
 
+  async myJobIds(candidateId: number): Promise<number[]> {
+    const rows = await this.repo.find({ select: { jobId: true }, where: { candidateId } });
+    return rows.map((r) => r.jobId);
+  }
+
   async listMine(candidateId: number, q: ApplicationQueryDto) {
     const [rows, total] = await this.repo.findAndCount({
       where: { candidateId, ...(q.status ? { status: q.status } : {}) },

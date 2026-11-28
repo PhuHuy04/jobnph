@@ -25,6 +25,12 @@ export class CandidateApplicationsController {
     return this.service.listMine(u.id, q);
   }
 
+  /** Id các tin đã nộp (kể cả đã rút) — để trang chi tiết tin hiện "Đã ứng tuyển". Đặt TRƯỚC 'mine/:id'. */
+  @Get('mine/job-ids')
+  jobIds(@CurrentUser() u: AuthUser) {
+    return this.service.myJobIds(u.id);
+  }
+
   @Get('mine/:id')
   get(@CurrentUser() u: AuthUser, @Param('id', ParseIntPipe) id: number) {
     return this.service.getMine(u.id, id);
