@@ -3,6 +3,7 @@ import {
   Bookmark,
   Briefcase,
   Building2,
+  CalendarDays,
   FileText,
   FolderTree,
   Send,
@@ -26,6 +27,7 @@ const NAV: Record<UserRole, NavItem[]> = {
   ],
   EMPLOYER: [
     { to: '/nha-tuyen-dung/tin-tuyen-dung', label: 'Tin tuyển dụng', icon: Briefcase },
+    { to: '/nha-tuyen-dung/lich-phong-van', label: 'Lịch phỏng vấn', icon: CalendarDays },
     { to: '/nha-tuyen-dung/cong-ty', label: 'Hồ sơ công ty', icon: Building2 },
     { to: '/nha-tuyen-dung/thong-bao', label: 'Thông báo', icon: Bell },
   ],

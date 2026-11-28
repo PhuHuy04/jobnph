@@ -29,6 +29,7 @@ export const qk = {
     appliedIds: ['me', 'applied-ids'] as const,
     savedIds: ['me', 'saved-ids'] as const,
     saved: (params: object) => ['me', 'saved', params] as const,
+    interviews: ['me', 'interviews'] as const,
   },
   notifications: {
     all: ['notifications'] as const,
@@ -42,6 +43,7 @@ export const qk = {
     job: (id: number) => ['employer', 'job', id] as const,
     applicants: (jobId: number, params: object) => ['employer', 'applicants', jobId, params] as const,
     application: (id: number) => ['employer', 'application', id] as const,
+    interviews: (params: object) => ['employer', 'interviews', params] as const,
   },
   admin: {
     all: ['admin'] as const,

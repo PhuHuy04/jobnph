@@ -14,3 +14,20 @@ describe('ngày theo giờ Việt Nam (Asia/Ho_Chi_Minh)', () => {
   });
   it('daysBetween', () => expect(daysBetween('2026-11-28', '2026-12-03')).toBe(5));
 });
+
+describe('giờ phỏng vấn: ô datetime-local hiểu là giờ Việt Nam', async () => {
+  const { vnLocalToIso, isoToVnLocal, vnYmdOf, formatVnTime } = await import('./vn-date');
+  it('vnLocalToIso: 09:00 giờ VN = 02:00 UTC; nửa đêm VN = 17:00 UTC hôm trước', () => {
+    expect(vnLocalToIso('2026-12-01T09:00')).toBe('2026-12-01T02:00:00.000Z');
+    expect(vnLocalToIso('2026-12-01T00:30')).toBe('2026-11-30T17:30:00.000Z');
+    expect(vnLocalToIso('abc')).toBeNull();
+    expect(vnLocalToIso('')).toBeNull();
+  });
+  it('isoToVnLocal là chiều ngược (để điền sẵn khi dời lịch)', () => {
+    expect(isoToVnLocal('2026-11-30T17:30:00.000Z')).toBe('2026-12-01T00:30');
+  });
+  it('vnYmdOf / formatVnTime theo giờ VN (nhóm lịch theo ngày)', () => {
+    expect(vnYmdOf('2026-11-30T17:30:00.000Z')).toBe('2026-12-01');
+    expect(formatVnTime('2026-12-01T02:05:00.000Z')).toBe('09:05');
+  });
+});

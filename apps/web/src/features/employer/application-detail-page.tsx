@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Download, Mail, Phone } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, Download, Mail, Phone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { applicationCvPath, changeStatus, getEmployerApplication, saveNote } from '@/api/endpoints/employer';
 import { apiStatus, getErrorMessage } from '@/api/errors';
 import { qk } from '@/api/query-keys';
+import type { Interview } from '@/api/schemas/applications';
 import type { ApplicationStatus } from '@/api/schemas/enums';
+import { InterviewList } from '@/components/shared/interview-list';
 import { ApplicationStatusBadge } from '@/components/shared/status-badge';
 import { StatusTimeline } from '@/components/shared/status-timeline';
 import { Button } from '@/components/ui/button';
@@ -15,7 +17,8 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/input';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { employerActionLabel, employerNextStatuses } from '@/lib/application-status';
+import { canScheduleInterview, employerActionLabel, employerNextStatuses } from '@/lib/application-status';
+import { CancelInterviewDialog, InterviewDialog } from './interview-dialog';
 import { formatDate, formatVnd } from '@/lib/format';
 import { labels } from '@/lib/labels';
 import { openBlob } from '@/lib/open-blob';
@@ -31,6 +34,9 @@ export function EmployerApplicationDetailPage() {
   const [target, setTarget] = useState<ApplicationStatus | null>(null);
   const [statusNote, setStatusNote] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  // undefined = đóng; null = hẹn mới; Interview = dời lịch
+  const [editing, setEditing] = useState<Interview | null | undefined>(undefined);
+  const [cancelling, setCancelling] = useState<Interview | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: qk.employer.all });
 
   // Mở hồ sơ = backend vừa chuyển APPLIED → VIEWED → làm mới danh sách + số đếm (chỉ 1 lần khi tải xong)
@@ -117,6 +123,28 @@ export function EmployerApplicationDetailPage() {
           )}
 
           <Card>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold text-slate-900">Lịch phỏng vấn</h2>
+              {canScheduleInterview(a.status) && (
+                <Button size="sm" onClick={() => setEditing(null)}>
+                  <CalendarPlus className="size-4" /> Hẹn phỏng vấn
+                </Button>
+              )}
+            </div>
+            <InterviewList
+              interviews={a.interviews}
+              empty={canScheduleInterview(a.status) ? 'Chưa có lịch. Bấm "Hẹn phỏng vấn" để gửi lịch cho ứng viên.' : 'Chưa có lịch phỏng vấn.'}
+              actions={(iv) => (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setEditing(iv)}>Dời lịch</Button>
+                  <Button size="sm" variant="outline" className="text-red-600" onClick={() => setCancelling(iv)}>Hủy lịch</Button>
+                </>
+              )}
+            />
+            {a.status === 'SHORTLISTED' && <p className="mt-2 text-xs text-slate-500">Hẹn phỏng vấn sẽ tự chuyển hồ sơ sang "Phỏng vấn".</p>}
+          </Card>
+
+          <Card>
             <h2 className="mb-2 font-semibold text-slate-900">Thư giới thiệu</h2>
             <p className="text-sm whitespace-pre-line text-slate-700">{a.coverLetter || 'Ứng viên không viết thư giới thiệu.'}</p>
           </Card>
@@ -135,6 +163,9 @@ export function EmployerApplicationDetailPage() {
           </Card>
         </aside>
       </div>
+
+      <InterviewDialog open={editing !== undefined} onOpenChange={(o) => !o && setEditing(undefined)} applicationId={a.id} interview={editing} />
+      <CancelInterviewDialog interview={cancelling} onOpenChange={(o) => !o && setCancelling(null)} />
 
       <Dialog
         open={!!target}

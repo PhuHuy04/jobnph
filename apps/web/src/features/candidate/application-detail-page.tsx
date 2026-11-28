@@ -8,6 +8,7 @@ import { apiStatus, getErrorMessage } from '@/api/errors';
 import { qk } from '@/api/query-keys';
 import { CompanyLogo } from '@/components/shared/company-logo';
 import { ApplicationStatusBadge } from '@/components/shared/status-badge';
+import { InterviewList } from '@/components/shared/interview-list';
 import { StatusTimeline } from '@/components/shared/status-timeline';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -61,6 +62,13 @@ export function ApplicationDetailPage() {
           </div>
         )}
       </Card>
+
+      {a.interviews.length > 0 && (
+        <Card className="mt-6">
+          <h2 className="mb-3 font-semibold text-slate-900">Lịch phỏng vấn</h2>
+          <InterviewList interviews={a.interviews} />
+        </Card>
+      )}
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <Card>

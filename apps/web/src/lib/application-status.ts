@@ -49,3 +49,6 @@ export const applicationStatusTone: Record<ApplicationStatus, BadgeTone> = {
   REJECTED: 'red',
   WITHDRAWN: 'slate',
 };
+
+/** Hẹn phỏng vấn được khi hồ sơ "Phù hợp" (tự chuyển sang Phỏng vấn) hoặc đang "Phỏng vấn" (vòng sau) — giống backend. */
+export const canScheduleInterview = (s: ApplicationStatus) => s === 'SHORTLISTED' || s === 'INTERVIEW';

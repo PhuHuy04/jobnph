@@ -70,6 +70,7 @@ export const routes: RouteObject[] = [
               { path: 'tin-tuyen-dung/:id', ...page(() => import('@/features/employer/job-form-page'), 'JobFormPage') },
               { path: 'tin-tuyen-dung/:id/ung-vien', ...page(() => import('@/features/employer/applicants-page'), 'ApplicantsPage') },
               { path: 'ho-so/:id', ...page(() => import('@/features/employer/application-detail-page'), 'EmployerApplicationDetailPage') },
+              { path: 'lich-phong-van', ...page(() => import('@/features/employer/interviews-page'), 'EmployerInterviewsPage') },
               { path: 'thong-bao', ...page(() => import('@/features/notifications/notifications-page'), 'NotificationsPage') },
             ],
           },
