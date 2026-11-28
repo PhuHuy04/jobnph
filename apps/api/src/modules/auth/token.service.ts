@@ -14,9 +14,7 @@ export class InvalidRefreshTokenError extends Error {}
 /** Token đã bị xoay mà vẫn có người dùng lại → dấu hiệu bị đánh cắp. */
 export class ReuseDetectedError extends Error {}
 /** 2 request làm mới gần như cùng lúc (vd mở nhiều tab): request đến sau chỉ bị từ chối, không coi là bị trộm. */
-export class ConcurrentRefreshError extends Error {}
-
-/** Token vừa bị xoay trong khoảng này mà bị gửi lại → coi là gửi trùng do đồng thời. */
+/** Token vừa bị xoay trong khoảng này mà bị gửi lại → coi là gửi trùng / mất response, vẫn cấp token mới. */
 export const CONCURRENT_GRACE_MS = 20_000;
 
 /** Chỉ thu hồi token còn hiệu lực: không ghi đè thời điểm/lý do của token đã xoay trước đó. */
@@ -48,8 +46,10 @@ export class TokenService {
    * Xoay vòng: "giành" token cũ bằng MỘT câu UPDATE có điều kiện `revoked_at IS NULL`.
    * PostgreSQL khóa dòng khi UPDATE → 2 request cùng lúc thì chỉ 1 request cập nhật được (affected = 1).
    * - Giành được: phát token mới cùng family.
-   * - Không giành được vì token vừa bị xoay < 20 giây: request trùng do đồng thời → chỉ từ chối.
-   * - Không giành được vì token đã bị xoay từ lâu: có người dùng lại token cũ → thu hồi MỌI token của user.
+   * - Token vừa bị XOAY < 20 giây ("reuse interval", giống Auth0): nhiều tab cùng làm mới, hoặc response
+   *   làm mới bị mất (F5 liên tục, mạng chập) nên trình duyệt chưa có cookie mới → vẫn cấp token mới cùng family.
+   *   Trừ khi family đã bị thu hồi (đăng xuất / đổi mật khẩu / bị khóa) → không cho vượt.
+   * - Token đã bị xoay từ lâu mà vẫn bị dùng: dấu hiệu bị đánh cắp → thu hồi MỌI token của user.
    */
   async rotate(token: string, meta: Meta): Promise<{ token: string; userId: number }> {
     const tokenHash = sha256(token);
@@ -61,7 +61,12 @@ export class TokenService {
       // Token đã bị thu hồi chủ động (đăng xuất, đổi mật khẩu, bị khóa) → chỉ là token hết hiệu lực
       if (current.revokeReason !== 'ROTATED') throw new InvalidRefreshTokenError();
       const sinceRevoked = Date.now() - (current.revokedAt?.getTime() ?? 0);
-      if (sinceRevoked < CONCURRENT_GRACE_MS) throw new ConcurrentRefreshError();
+      if (sinceRevoked < CONCURRENT_GRACE_MS) {
+        const familyKilled = await this.repo.existsBy({ familyId: current.familyId, revokeReason: 'REVOKED' });
+        if (familyKilled || current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
+        const again = await this.issue(current.userId, meta, current.familyId);
+        return { token: again.token, userId: current.userId };
+      }
       await this.revokeAllForUser(current.userId);
       throw new ReuseDetectedError();
     }

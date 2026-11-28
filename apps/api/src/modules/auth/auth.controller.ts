@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
@@ -64,10 +64,7 @@ export class AuthController {
       res.cookie(REFRESH_COOKIE, r.refreshToken, this.cookieOptions());
       return { accessToken: r.accessToken, user: r.user };
     } catch (e) {
-      // 409 = gửi trùng: cookie hiện tại của trình duyệt là cookie MỚI của request kia → giữ nguyên
-      if (!(e instanceof ConflictException)) {
-        res.clearCookie(REFRESH_COOKIE, { ...this.cookieOptions(), maxAge: undefined });
-      }
+      res.clearCookie(REFRESH_COOKIE, { ...this.cookieOptions(), maxAge: undefined });
       throw e;
     }
   }

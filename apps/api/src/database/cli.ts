@@ -6,7 +6,12 @@
  */
 import { createDataSource } from '../config/data-source.js';
 
-process.loadEnvFile?.('.env');
+// Đọc .env nếu có (dev). CI/production truyền biến môi trường trực tiếp, không có file → bỏ qua.
+try {
+  process.loadEnvFile?.('.env');
+} catch {
+  /* không có .env */
+}
 const cmd = process.argv[2];
 const ds = createDataSource();
 await ds.initialize();

@@ -51,7 +51,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (typeof raw === 'string') {
         return { statusCode: status, error, message: this.vi(status, raw) };
       }
-      const r = raw as { message?: string | string[]; details?: unknown; code?: string };
+      const r = raw as { message?: string | string[]; details?: unknown };
       if (Array.isArray(r.message)) {
         // Lỗi validation từ ValidationPipe: gom vào details
         const list = r.message.map((m) => this.vi(status, m));
@@ -59,8 +59,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
       return {
         statusCode: status,
-        // Exception có thể tự đặt mã lỗi riêng (vd. CONCURRENT_REFRESH) để frontend phân biệt
-        error: r.code ?? error,
+        error,
         message: this.vi(status, r.message),
         ...(r.details !== undefined ? { details: r.details } : {}),
       };

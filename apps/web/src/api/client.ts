@@ -1,6 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
-import { apiErrorCode, isApiError } from './errors';
 import type { LoginResponse } from './schemas/auth';
 
 const BASE_URL = '/api/v1';
@@ -15,22 +14,13 @@ const raw = axios.create({ baseURL: BASE_URL, withCredentials: true });
 const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 const isAuthPath = (url = '') => AUTH_PATHS.some((p) => url.startsWith(p));
 
-const RETRY_DELAY_MS = 300;
-const MAX_CONFLICT_RETRIES = 2;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function doRefresh(attempt = 0): Promise<LoginResponse> {
-  try {
-    const res = await raw.post<LoginResponse>('/auth/refresh');
-    return res.data;
-  } catch (e) {
-    // 409: một request khác (tab khác / StrictMode) vừa làm mới xong → cookie đã là cookie mới, thử lại là được
-    if (attempt < MAX_CONFLICT_RETRIES && isApiError(e, 409) && apiErrorCode(e) === 'CONCURRENT_REFRESH') {
-      await sleep(RETRY_DELAY_MS);
-      return doRefresh(attempt + 1);
-    }
-    throw e;
-  }
+/**
+ * Gọi /auth/refresh bằng cookie httpOnly. Backend có "reuse interval" 20 giây: nếu 2 tab cùng làm mới
+ * hoặc response trước bị mất (F5 liên tục), cookie cũ vẫn được cấp phiên mới → không bị đăng xuất oan.
+ */
+async function doRefresh(): Promise<LoginResponse> {
+  const res = await raw.post<LoginResponse>('/auth/refresh');
+  return res.data;
 }
 
 let inflight: Promise<LoginResponse> | null = null;

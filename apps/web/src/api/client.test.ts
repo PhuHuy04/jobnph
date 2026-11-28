@@ -36,17 +36,14 @@ describe('axios client — tự gắn token và tự làm mới phiên', () => {
     expect(useAuthStore.getState().accessToken).toBe('new');
   });
 
-  it('refresh trả 409 CONCURRENT_REFRESH → chờ rồi thử lại, lần sau thành công', async () => {
+  it('refreshSession gọi song song 3 lần → chỉ 1 request /auth/refresh, cả 3 nhận cùng kết quả', async () => {
     let calls = 0;
-    server.use(
-      http.post('/api/v1/auth/refresh', () =>
-        ++calls === 1
-          ? HttpResponse.json({ statusCode: 409, error: 'CONCURRENT_REFRESH', message: 'Phiên đang được làm mới' }, { status: 409 })
-          : HttpResponse.json(session('fresh')),
-      ),
-    );
-    const s = await refreshSession();
-    expect(s.accessToken).toBe('fresh');
+    server.use(http.post('/api/v1/auth/refresh', () => (calls++, HttpResponse.json(session('one')))));
+    const results = await Promise.all([refreshSession(), refreshSession(), refreshSession()]);
+    expect(calls).toBe(1);
+    expect(results.map((r) => r.accessToken)).toEqual(['one', 'one', 'one']);
+    // xong rồi thì lần sau gọi lại là request mới (không dính kết quả cũ)
+    await refreshSession();
     expect(calls).toBe(2);
   });
 

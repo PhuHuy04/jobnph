@@ -10,7 +10,7 @@
       "node"
     ],
     "skipLibCheck": true,
-    "module": "nodenext",
+    "module": "esnext",
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
@@ -18,14 +18,14 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "moduleResolution": "bundler"
   },
   "include": [
     "vite.config.ts",
     "vitest.config.ts",
     "vitest.contract.config.ts",
     "playwright.config.ts",
-    "e2e",
-    "contract"
+    "e2e"
   ]
 }
