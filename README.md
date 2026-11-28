@@ -40,9 +40,14 @@ cp apps/api/.env.example apps/api/.env
 # 5. Tạo bảng + nạp dữ liệu demo (~5 giây)
 npm run seed:demo -w apps/api
 
-# 6. Chạy API
+# 6. Chạy API (cửa sổ terminal 1)
 npm run start:dev -w apps/api
+
+# 7. Chạy giao diện web (cửa sổ terminal 2)
+npm run dev -w apps/web
 ```
+
+Mở **http://localhost:5173** để dùng web (Vite tự chuyển `/api` sang API cổng 3000).
 
 Mở **http://localhost:3000/docs** để xem và gọi thử toàn bộ API (Swagger). Bấm **Authorize**, dán `accessToken` lấy từ `POST /api/v1/auth/login`.
 
@@ -73,6 +78,16 @@ npm run seed:big -w apps/api   # 10.000 công ty, 1.000.000 ứng viên — mấ
 | `npm run migration:run` / `migration:revert` | Chạy / lùi migration |
 | `npm run seed:demo` | Nạp lại dữ liệu demo (chạy lại bao nhiêu lần cũng được) |
 | `npm run seed:admin` | Tạo admin từ `ADMIN_EMAIL` / `ADMIN_PASSWORD` (dùng trên server thật) |
+
+## Lệnh hay dùng (trong `apps/web`)
+
+| Lệnh | Việc |
+|---|---|
+| `npm run dev` | Chạy web ở http://localhost:5173 |
+| `npm test` | Unit test (Vitest + Testing Library + MSW) |
+| `npm run test:contract` | Kiểm tra kiểu dữ liệu FE khớp API thật (cần API đang chạy + dữ liệu demo) |
+| `npm run e2e` | 5 luồng E2E trên trình duyệt thật (tự build API, tạo DB `jobnph_e2e`, email giả). Máy đã có Chrome: thêm `PW_EXECUTABLE_PATH=/usr/bin/google-chrome` |
+| `npm run lint` / `npm run typecheck` | Kiểm tra code |
 
 ## Cấu trúc thư mục
 ```
