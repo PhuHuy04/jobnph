@@ -16,3 +16,13 @@ export function addDays(date: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+const dtFmt = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: VN_TZ, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric', hour12: false,
+});
+
+/** "09:00, 01/12/2026" theo giờ Việt Nam (dùng trong nội dung thông báo/email). */
+export function formatVnDateTime(d: Date): string {
+  const p = Object.fromEntries(dtFmt.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.hour}:${p.minute}, ${p.day}/${p.month}/${p.year}`;
+}

@@ -13,9 +13,17 @@ import { assertApplicationTransition, STATUS_NOTICE } from './application-status
 import { ApplicationQueryDto, ApplyDto } from './dto/application.dto.js';
 import { ApplicationStatusHistory } from './entities/application-status-history.entity.js';
 import { Application } from './entities/application.entity.js';
+import { Interview } from '../interviews/entities/interview.entity.js';
+import { interviewView } from '../interviews/interview-view.js';
 
 const isUniqueViolation = (e: unknown) =>
   e instanceof QueryFailedError && (e as QueryFailedError & { driverError?: { code?: string } }).driverError?.code === '23505';
+
+/** Hồ sơ kết thúc → lịch phỏng vấn sắp tới tự hủy với lý do này. */
+const AUTO_CANCEL_REASON: Partial<Record<A, string>> = {
+  [A.WITHDRAWN]: 'Ứng viên đã rút hồ sơ',
+  [A.REJECTED]: 'Hồ sơ đã bị từ chối',
+};
 
 @Injectable()
 export class ApplicationsService {
@@ -101,7 +109,7 @@ export class ApplicationsService {
   async getMine(candidateId: number, id: number) {
     const app = await this.repo.findOneBy({ id, candidateId });
     if (!app) throw new NotFoundException('Không tìm thấy hồ sơ');
-    return { ...(await this.candidateView(app)), history: await this.history(app.id) };
+    return { ...(await this.candidateView(app)), history: await this.history(app.id), interviews: await this.interviews(app.id) };
   }
 
   async withdraw(candidateId: number, id: number) {
@@ -196,7 +204,8 @@ export class ApplicationsService {
 
   // ===================== Nội bộ =====================
 
-  private async employerAccess(userId: number, id: number) {
+  /** Kiểm tra NTD thuộc công ty của tin ứng tuyển (403 nếu khác công ty, 404 nếu không có hồ sơ). */
+  async employerAccess(userId: number, id: number) {
     const app = await this.repo.findOneBy({ id });
     if (!app) throw new NotFoundException('Không tìm thấy hồ sơ');
     const job = await this.ds.getRepository(Job).findOneOrFail({ where: { id: app.jobId }, withDeleted: true });
@@ -204,14 +213,26 @@ export class ApplicationsService {
     return { app, job };
   }
 
-  private async setStatus(m: EntityManager, app: Application, to: A, actorId: number, note?: string) {
+  /**
+   * Đổi trạng thái trong transaction đang chạy: cập nhật → lịch sử → (thông báo) → tự hủy lịch phỏng vấn tương lai
+   * nếu hồ sơ bị từ chối/rút. `notify: false` khi nơi gọi tự gửi thông báo riêng (vd. hẹn phỏng vấn).
+   */
+  async setStatus(m: EntityManager, app: Application, to: A, actorId: number, note?: string, opts: { notify?: boolean } = {}) {
     const from = app.status;
     app.status = to;
     app.modifiedBy = actorId;
     await m.save(app);
     await this.addHistory(m, app.id, from, to, actorId, note);
+    const cancelReason = AUTO_CANCEL_REASON[to];
+    if (cancelReason) {
+      await m.query(
+        `UPDATE interviews SET status = 'CANCELLED', cancel_reason = $2, modified_at = now(), modified_by = $3
+         WHERE application_id = $1 AND status = 'SCHEDULED' AND scheduled_at > now()`,
+        [app.id, cancelReason, actorId],
+      );
+    }
     const title = STATUS_NOTICE[to];
-    if (title) {
+    if (title && opts.notify !== false) {
       const [job] = await m.query(`SELECT title FROM jobs WHERE id = $1`, [app.jobId]);
       await this.notifications.create(m, {
         userId: app.candidateId,
@@ -283,6 +304,12 @@ export class ApplicationsService {
       job,
       candidate: { ...candidate, avatarUrl: this.storage.publicUrl(avatarKey) },
       history: await this.history(a.id),
+      interviews: await this.interviews(a.id),
     };
+  }
+
+  /** Lịch phỏng vấn của hồ sơ, sớm nhất trước. */
+  private interviews(applicationId: number) {
+    return this.ds.getRepository(Interview).find({ where: { applicationId }, order: { scheduledAt: 'ASC', id: 'ASC' } }).then((rows) => rows.map(interviewView));
   }
 }
