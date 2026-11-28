@@ -22,7 +22,11 @@
     "migration:run": "tsx src/database/cli.ts run",
     "migration:revert": "tsx src/database/cli.ts revert",
     "migration:show": "tsx src/database/cli.ts show",
-    "migration:run:prod": "node dist/database/cli.js run"
+    "migration:run:prod": "node dist/database/cli.js run",
+    "seed:demo": "tsx src/database/seeds/run-seed.ts demo",
+    "seed:big": "tsx src/database/seeds/run-seed.ts big",
+    "seed:admin": "tsx src/database/seeds/run-seed.ts admin",
+    "seed:admin:prod": "node dist/database/seeds/run-seed.js admin"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

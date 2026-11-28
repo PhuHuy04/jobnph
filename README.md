@@ -1,0 +1,90 @@
+# JobNPH — Nền tảng tuyển dụng
+
+> Dự án cuối khóa Fullstack F8 của **Nguyễn Phú Huy**. Dự án học tập, lấy cảm hứng từ TopCV.
+> Không liên quan và không đại diện cho TopCV.
+
+JobNPH kết nối **ứng viên** và **nhà tuyển dụng**. Ứng viên tìm việc, tạo/tải CV, ứng tuyển và theo dõi hồ sơ. Nhà tuyển dụng tạo hồ sơ công ty, đăng tin và xử lý hồ sơ ứng viên. Admin duyệt công ty, duyệt tin và quản lý hệ thống.
+
+| Thành phần | Công nghệ |
+|---|---|
+| Backend | NestJS 12, TypeORM, PostgreSQL 17, Swagger |
+| Frontend | React + Vite + TypeScript, Tailwind, TanStack Query, Zustand *(Kế hoạch 2)* |
+| Hạ tầng | Docker Compose, Nginx, GitHub Actions, Oracle Cloud *(Kế hoạch 4)* |
+
+Tiến độ: xem [`docs/PROGRESS.md`](docs/PROGRESS.md) · Tài liệu học: [`docs/learn/`](docs/learn/) · Thiết kế: [`docs/superpowers/specs/`](docs/superpowers/specs/)
+
+---
+
+## Chạy dự án trên máy
+
+### Cần cài sẵn
+- **Node.js 22** trở lên (`node -v`)
+- **Docker Desktop** (để chạy PostgreSQL và Mailpit)
+- Git
+
+### Các bước
+```bash
+# 1. Lấy code
+git clone https://github.com/PhuHuy04/jobnph.git
+cd jobnph
+
+# 2. Bật PostgreSQL 17 (cổng 5433) + Mailpit (xem mail giả tại http://localhost:8025)
+docker compose -f infra/docker-compose.dev.yml up -d
+
+# 3. Cài thư viện (ở thư mục gốc)
+npm install
+
+# 4. Tạo file cấu hình cho API
+cp apps/api/.env.example apps/api/.env
+
+# 5. Tạo bảng + nạp dữ liệu demo (~5 giây)
+npm run seed:demo -w apps/api
+
+# 6. Chạy API
+npm run start:dev -w apps/api
+```
+
+Mở **http://localhost:3000/docs** để xem và gọi thử toàn bộ API (Swagger). Bấm **Authorize**, dán `accessToken` lấy từ `POST /api/v1/auth/login`.
+
+### Tài khoản demo (mật khẩu chung: `Demo@123`)
+| Vai trò | Email | Ghi chú |
+|---|---|---|
+| Admin | `admin@jobnph.local` | Duyệt công ty, duyệt tin, quản lý người dùng |
+| Nhà tuyển dụng | `ntd1@jobnph.local` … `ntd5@jobnph.local` | Mỗi người có 1 công ty đã xác minh, nhiều tin và hồ sơ |
+| Ứng viên | `uv1@jobnph.local` … `uv5@jobnph.local` | Có CV, đã ứng tuyển, đã lưu việc |
+
+Dữ liệu demo: 20 ngành (kèm ngành con), 60 kỹ năng, 200 công ty, 3.000 tin, 5.000 ứng viên, ~12.000 hồ sơ ứng tuyển có lịch sử trạng thái hợp lệ.
+
+### Dữ liệu lớn để thử hiệu năng (tùy chọn)
+```bash
+npm run seed:big -w apps/api   # 10.000 công ty, 1.000.000 ứng viên — mất vài phút
+```
+
+---
+
+## Lệnh hay dùng (trong `apps/api`)
+
+| Lệnh | Ý nghĩa |
+|---|---|
+| `npm run start:dev` | Chạy API, tự khởi động lại khi sửa code |
+| `npm test` | Unit test |
+| `npm run test:e2e` | Test e2e với PostgreSQL thật (DB `jobnph_test`) |
+| `npm run lint` | Kiểm tra code |
+| `npm run migration:run` / `migration:revert` | Chạy / lùi migration |
+| `npm run seed:demo` | Nạp lại dữ liệu demo (chạy lại bao nhiêu lần cũng được) |
+| `npm run seed:admin` | Tạo admin từ `ADMIN_EMAIL` / `ADMIN_PASSWORD` (dùng trên server thật) |
+
+## Cấu trúc thư mục
+```
+jobnph/
+├── apps/api/            Backend NestJS
+│   ├── src/modules/     Mỗi nghiệp vụ một module (auth, jobs, applications…)
+│   ├── src/database/    Migration + seed
+│   └── test/            Test e2e
+├── apps/web/            Frontend React (Kế hoạch 2)
+├── infra/               Docker Compose, Nginx, script
+└── docs/                Tiến độ, tài liệu học, thiết kế, kế hoạch
+```
+
+## Giấy phép
+Dự án học tập cá nhân. Tên "TopCV" là thương hiệu của chủ sở hữu tương ứng.
