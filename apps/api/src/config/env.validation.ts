@@ -14,6 +14,6 @@ export const envValidationSchema = Joi.object({
   SMTP_USER: Joi.string().allow('').optional(),
   SMTP_PASS: Joi.string().allow('').optional(),
   MAIL_FROM: Joi.string().default('JobNPH <no-reply@jobnph.local>'),
-  ADMIN_EMAIL: Joi.string().email().default('admin@jobnph.local'),
+  ADMIN_EMAIL: Joi.string().email({ tlds: { allow: false } }).default('admin@jobnph.local'),
   ADMIN_PASSWORD: Joi.string().min(8).default('Admin@123'),
 });
