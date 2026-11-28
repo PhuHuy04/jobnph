@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* Bảng màu riêng của JobNPH: xanh dương đậm (brand) + cam nhấn (accent). Cố ý tránh xanh lá. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe6fe;
+  --color-brand-200: #bfd3fe;
+  --color-brand-300: #93b4fd;
+  --color-brand-400: #608bfa;
+  --color-brand-500: #3b65f5;
+  --color-brand-600: #2547d0;
+  --color-brand-700: #1c3a9e;
+  --color-brand-800: #132c74;
+  --color-brand-900: #0b2a5b;
+
+  --color-accent-50: #fff7ed;
+  --color-accent-100: #ffedd5;
+  --color-accent-200: #fed7aa;
+  --color-accent-300: #fdba74;
+  --color-accent-400: #fb923c;
+  --color-accent-500: #f97316;
+  --color-accent-600: #ea580c;
+  --color-accent-700: #c2410c;
+}
+
+@layer base {
+  html { @apply bg-slate-50 text-slate-800 antialiased; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+}
+
+/* Nội dung HTML từ API (mô tả tin, mô tả công ty) */
+.rich-text { @apply text-slate-700 leading-relaxed; }
+.rich-text p { @apply my-2; }
+.rich-text ul { @apply my-2 list-disc pl-6; }
+.rich-text ol { @apply my-2 list-decimal pl-6; }
+.rich-text h2 { @apply mt-4 mb-2 text-lg font-semibold text-slate-900; }
+.rich-text h3 { @apply mt-3 mb-1 font-semibold text-slate-900; }
+.rich-text a { @apply text-brand-600 underline; }
+.rich-text strong { @apply font-semibold text-slate-900; }
