@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { Briefcase, UserRound } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { login, register } from '@/api/endpoints/auth';
 import { getErrorMessage } from '@/api/errors';
@@ -47,10 +47,11 @@ export function RegisterPage() {
     },
   });
 
+  const role = useWatch({ control: form.control, name: 'role' });
+
   if (status === 'authenticated' && user && !mutation.isSuccess) return <Navigate to={homePathFor(user.role)} replace />;
 
   const { errors } = form.formState;
-  const role = form.watch('role');
   return (
     <AuthCard
       title="Tạo tài khoản"

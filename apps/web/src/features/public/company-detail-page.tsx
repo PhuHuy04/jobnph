@@ -1,4 +1,96 @@
-/** TẠM: sẽ được thay ở task tương ứng của Kế hoạch 2. */
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ExternalLink, MapPin, Users } from 'lucide-react';
+import { useState } from 'react';
+import { useParams } from 'react-router';
+import { getCompany } from '@/api/endpoints/companies';
+import { searchJobs } from '@/api/endpoints/jobs';
+import { apiStatus } from '@/api/errors';
+import { qk } from '@/api/query-keys';
+import { CompanyLogo } from '@/components/shared/company-logo';
+import { JobCard } from '@/components/shared/job-card';
+import { Card } from '@/components/ui/card';
+import { Pagination } from '@/components/ui/pagination';
+import { RichText } from '@/components/ui/rich-text';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { labels } from '@/lib/labels';
+import { NotFoundPage } from './not-found-page';
+
 export function CompanyDetailPage() {
-  return <p className="p-6 text-slate-500">Đang xây dựng…</p>;
+  const { slug = '' } = useParams();
+  const [page, setPage] = useState(1);
+  const company = useQuery({ queryKey: qk.companies.detail(slug), queryFn: () => getCompany(slug) });
+  const jobParams = { companyId: company.data?.id, page, limit: 10, sort: 'newest' as const };
+  const jobs = useQuery({
+    queryKey: qk.jobs.search(jobParams),
+    queryFn: () => searchJobs(jobParams),
+    enabled: !!company.data,
+    placeholderData: keepPreviousData,
+  });
+
+  if (company.isPending) return <div className="mx-auto max-w-7xl px-4 py-6"><LoadingState rows={3} /></div>;
+  if (company.isError) {
+    if (apiStatus(company.error) === 404) return <NotFoundPage title="Không tìm thấy công ty" />;
+    return <div className="mx-auto max-w-7xl px-4 py-6"><ErrorState error={company.error} onRetry={() => company.refetch()} /></div>;
+  }
+  const c = company.data;
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="h-40 bg-gradient-to-r from-brand-800 to-brand-600 sm:h-52">
+          {c.coverUrl && <img src={c.coverUrl} alt="" className="size-full object-cover" />}
+        </div>
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end">
+          <CompanyLogo name={c.name} url={c.logoUrl} className="-mt-14 size-24 border-4 border-white shadow" />
+          <div className="flex-1">
+            <h1 className="text-2xl font-bold text-slate-900">{c.name}</h1>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+              {c.size && <span className="flex items-center gap-1"><Users className="size-4" />{labels.companySize[c.size]}</span>}
+              {c.website && (
+                <a href={c.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-brand-700 hover:underline">
+                  <ExternalLink className="size-4" />{c.website.replace(/^https?:\/\//, '')}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          <Card>
+            <h2 className="mb-2 text-lg font-semibold text-slate-900">Giới thiệu công ty</h2>
+            {c.description ? <RichText html={c.description} /> : <p className="text-sm text-slate-500">Chưa có mô tả.</p>}
+          </Card>
+          <section>
+            <h2 className="mb-3 text-lg font-semibold text-slate-900">Tuyển dụng ({c.openJobCount})</h2>
+            {jobs.isPending ? (
+              <LoadingState rows={3} />
+            ) : jobs.isError ? (
+              <ErrorState error={jobs.error} onRetry={() => jobs.refetch()} />
+            ) : jobs.data.items.length === 0 ? (
+              <EmptyState title="Công ty hiện chưa có tin tuyển dụng" />
+            ) : (
+              <div className="space-y-3">
+                {jobs.data.items.map((j) => <JobCard key={j.id} job={j} />)}
+                <Pagination page={page} totalPages={jobs.data.meta.totalPages} onChange={setPage} />
+              </div>
+            )}
+          </section>
+        </div>
+        <aside>
+          <Card>
+            <h2 className="mb-3 font-semibold text-slate-900">Địa chỉ</h2>
+            <ul className="space-y-3 text-sm text-slate-700">
+              {c.addresses.map((a) => (
+                <li key={a.id} className="flex gap-2">
+                  <MapPin className="mt-0.5 size-4 shrink-0 text-accent-500" aria-hidden="true" />
+                  {[a.addressDetail, a.wardName, a.provinceName].filter(Boolean).join(', ')}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
 }
