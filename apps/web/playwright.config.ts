@@ -24,7 +24,16 @@ export default defineConfig({
     video: process.env.CI ? 'retain-on-failure' : 'off', // quay video cần ffmpeg (có trên CI)
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: executablePath ? { executablePath } : {} } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // LANG UTF-8: máy chạy locale "C" khiến Chrome đổi tên file tải về có dấu (CV Kế toán.pdf) thành "download"
+        launchOptions: { ...(executablePath ? { executablePath } : {}), env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } },
+      },
+    },
+  ],
   webServer: [
     {
       command: 'node e2e/fake-smtp.mjs',

@@ -19,6 +19,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { cn } from '@/lib/cn';
+import { downloadBlob } from '@/lib/download-blob';
 import { CV_TEMPLATES, cvBuilderSchema, toFormValues, type CvBuilderData, type CvTemplate } from './cv-builder/schema';
 import { EducationFields, ExperienceFields, ListSection, PersonalSection, ProjectFields, SkillFields, type PageForm } from './cv-builder/sections';
 
@@ -110,13 +111,8 @@ function BuilderForm({ id, initial }: { id: number | null; initial: PageForm }) 
       setBusy(kind);
       try {
         const blob = await renderPdf(v.cv, v.template);
-        const url = URL.createObjectURL(blob);
-        if (kind === 'preview') setPreview(url);
-        else {
-          const a = Object.assign(document.createElement('a'), { href: url, download: `${v.title}.pdf` });
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        }
+        if (kind === 'preview') setPreview(URL.createObjectURL(blob));
+        else downloadBlob(blob, `${v.title}.pdf`);
       } catch (e) {
         toast.error(getErrorMessage(e));
       } finally {

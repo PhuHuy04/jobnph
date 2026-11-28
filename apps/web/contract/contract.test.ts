@@ -9,14 +9,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AdminUser } from '@/api/schemas/admin';
-import { ApplicantsPage, EmployerApplicationDetail, MyApplication, MyApplicationDetail, SavedJob } from '@/api/schemas/applications';
+import { ApplicantsPage, EmployerApplicationDetail, EmployerInterviews, MyApplication, MyApplicationDetail, MyInterviews, SavedJob } from '@/api/schemas/applications';
 import { AuthUser, LoginResponse } from '@/api/schemas/auth';
-import { CandidateProfile, Cv } from '@/api/schemas/candidate';
+import { CandidateProfile, Cv, CvDetail } from '@/api/schemas/candidate';
 import { Category, Province, Skill, Ward } from '@/api/schemas/catalog';
 import { ApiErrorBody, paginated } from '@/api/schemas/common';
-import { AdminCompanyRow, CompanyCard, CompanyDetail, MyCompany } from '@/api/schemas/companies';
+import { AdminCompanyRow, CompanyCard, CompanyDetail, FollowedCompany, MyCompany } from '@/api/schemas/companies';
 import { AdminJobRow, EmployerJobDetail, EmployerJobRow, JobCard, JobDetail } from '@/api/schemas/jobs';
 import { Notification, UnreadCount } from '@/api/schemas/notifications';
+import { AdminReviewRow, MyReviewResponse, PublicReviewsPage } from '@/api/schemas/reviews';
+import { AdminStats, EmployerStats } from '@/api/schemas/stats';
+import { cvBuilderSchema } from '@/features/candidate/cv-builder/schema';
 
 const API = process.env.CONTRACT_API ?? 'http://localhost:3000/api/v1';
 const PASSWORD = process.env.CONTRACT_PASSWORD ?? 'Demo@123';
@@ -61,7 +64,13 @@ describe('Công khai', () => {
   it('GET /companies khớp paginated(CompanyCard)', async () => {
     companySlug = expectShape(paginated(CompanyCard), await get('/companies?limit=5')).items[0].slug;
   });
-  it('GET /companies/:slug khớp CompanyDetail', async () => expectShape(CompanyDetail, await get(`/companies/${companySlug}`)));
+  it('GET /companies/:slug khớp CompanyDetail (có followerCount)', async () => expectShape(CompanyDetail, await get(`/companies/${companySlug}`)));
+  it('GET /companies/:slug/reviews khớp PublicReviewsPage (có dữ liệu)', async () => {
+    const page = expectShape(PublicReviewsPage, await get(`/companies/${companySlug}/reviews?sort=highest`));
+    expect(page.items.length).toBeGreaterThan(0);
+    expect(page.summary.count).toBeGreaterThan(0);
+    for (const r of page.items) expect(r).not.toHaveProperty('candidateId'); // không lộ người viết
+  });
   it('Lỗi validation 400 khớp ApiErrorBody (có details)', async () => {
     const res = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     expect(res.status).toBe(400);
@@ -84,6 +93,21 @@ describe('Ứng viên', () => {
   it('GET /saved-jobs/ids khớp number[]', async () => expectShape(z.array(z.number().int()), await get('/saved-jobs/ids', 'uv')));
   it('GET /notifications khớp paginated(Notification)', async () => expectShape(paginated(Notification), await get('/notifications', 'uv')));
   it('GET /notifications/unread-count khớp UnreadCount', async () => expectShape(UnreadCount, await get('/notifications/unread-count', 'uv')));
+  it('GET /follows/mine (+ ids) khớp FollowedCompany / number[] (có dữ liệu)', async () => {
+    const page = expectShape(paginated(FollowedCompany), await get('/follows/mine', 'uv'));
+    expect(page.items.length).toBeGreaterThan(0);
+    const ids = expectShape(z.array(z.number().int()), await get('/follows/mine/ids', 'uv'));
+    expect(ids).toContain(page.items[0].id);
+    expectShape(MyReviewResponse, await get(`/reviews/mine?companyId=${page.items[0].id}`, 'uv'));
+  });
+  it('GET /interviews/mine khớp MyInterviews', async () => expectShape(MyInterviews, await get('/interviews/mine', 'uv')));
+  it('GET /cvs/:id của CV online khớp CvDetail và builderData qua được cvBuilderSchema', async () => {
+    const cvs = expectShape(z.array(Cv), await get('/cvs', 'uv'));
+    const builder = cvs.find((c) => c.type === 'BUILDER');
+    expect(builder, 'uv1 có CV online từ seed').toBeTruthy();
+    const detail = expectShape(CvDetail, await get(`/cvs/${builder!.id}`, 'uv'));
+    expectShape(cvBuilderSchema, detail.builderData);
+  });
 });
 
 describe('Nhà tuyển dụng', () => {
@@ -93,7 +117,17 @@ describe('Nhà tuyển dụng', () => {
     const withApps = jobs.items.find((j) => j.applicationCount > 0) ?? jobs.items[0];
     expectShape(EmployerJobDetail, await get(`/employer/jobs/${withApps.id}`, 'ntd'));
     const applicants = expectShape(ApplicantsPage, await get(`/employer/jobs/${withApps.id}/applications`, 'ntd'));
-    if (applicants.items[0]) expectShape(EmployerApplicationDetail, await get(`/employer/applications/${applicants.items[0].id}`, 'ntd'));
+    expect(applicants.items.length).toBeGreaterThan(0);
+    expectShape(EmployerApplicationDetail, await get(`/employer/applications/${applicants.items[0].id}`, 'ntd'));
+  });
+  it('GET /employer/interviews khớp EmployerInterviews (có dữ liệu) + chi tiết hồ sơ có interviews', async () => {
+    const list = expectShape(EmployerInterviews, await get('/employer/interviews', 'ntd'));
+    expect(list.items.length).toBeGreaterThan(0);
+    const detail = expectShape(EmployerApplicationDetail, await get(`/employer/applications/${list.items[0].application.id}`, 'ntd'));
+    expect(detail.interviews.length).toBeGreaterThan(0);
+  });
+  it('GET /employer/stats khớp EmployerStats (đủ ngày)', async () => {
+    for (const d of [7, 30, 90]) expect(expectShape(EmployerStats, await get(`/employer/stats?days=${d}`, 'ntd')).applicationsPerDay).toHaveLength(d);
   });
   it('GET /notifications (NTD) khớp paginated(Notification)', async () => expectShape(paginated(Notification), await get('/notifications', 'ntd')));
 });
@@ -105,6 +139,14 @@ describe('Admin', () => {
   });
   it('GET /admin/jobs + /admin/jobs/:id khớp schema', async () => {
     const page = expectShape(paginated(AdminJobRow), await get('/admin/jobs?status=PENDING&limit=5', 'admin'));
-    if (page.items[0]) expectShape(EmployerJobDetail, await get(`/admin/jobs/${page.items[0].id}`, 'admin'));
+    expect(page.items.length).toBeGreaterThan(0);
+    expectShape(EmployerJobDetail, await get(`/admin/jobs/${page.items[0].id}`, 'admin'));
+  });
+  it('GET /admin/reviews khớp paginated(AdminReviewRow) cho cả 2 tab (có dữ liệu)', async () => {
+    for (const hidden of ['false', 'true']) expect(expectShape(paginated(AdminReviewRow), await get(`/admin/reviews?hidden=${hidden}`, 'admin')).items.length).toBeGreaterThan(0);
+  });
+  it('GET /admin/stats khớp AdminStats', async () => {
+    const s = expectShape(AdminStats, await get('/admin/stats?days=30', 'admin'));
+    expect(s.topCategories.length).toBeGreaterThan(0);
   });
 });

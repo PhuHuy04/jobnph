@@ -81,3 +81,46 @@ export async function registerAndVerify(page: Page, role: 'CANDIDATE' | 'EMPLOYE
   await expect(page.getByText('Xác minh email thành công')).toBeVisible();
   return email;
 }
+
+// ── Dựng dữ liệu nhanh qua API (cho các luồng Lớp 2) ─────────────────────────
+type Req = import('@playwright/test').APIRequestContext;
+
+/** Đăng nhập API → access token. */
+export async function apiToken(request: Req, email: string, password = DEMO_PASSWORD): Promise<string> {
+  const res = await request.post(`${API}/auth/login`, { data: { email, password } });
+  expect(res.status(), `đăng nhập ${email}`).toBe(200);
+  return (await res.json()).accessToken as string;
+}
+export const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+/** Tạo ứng viên đã xác minh email (qua API + link trong mail giả) có sẵn 1 CV upload. Trả về email + token. */
+export async function apiCandidate(request: Req, fullName: string) {
+  const email = uniqueEmail('uv');
+  const password = 'Matkhau123';
+  expect((await request.post(`${API}/auth/register`, { data: { email, password, fullName, role: 'CANDIDATE' } })).status()).toBe(201);
+  const link = await waitForMailLink(email, '/xac-minh-email');
+  const token = decodeURIComponent(new URL(link).searchParams.get('token')!);
+  expect((await request.post(`${API}/auth/verify-email`, { data: { token } })).ok()).toBe(true);
+  const accessToken = await apiToken(request, email, password);
+  const cv = await request.post(`${API}/cvs`, {
+    headers: auth(accessToken),
+    multipart: { title: 'CV kiểm thử', file: { name: 'cv.pdf', mimeType: 'application/pdf', buffer: samplePdf() } },
+  });
+  expect(cv.status()).toBe(201);
+  return { email, password, token: accessToken, cvId: (await cv.json()).id as number };
+}
+
+/** 1 tin đang đăng của ntd1 (dữ liệu demo). */
+export async function ntd1Job(request: Req) {
+  const token = await apiToken(request, 'ntd1@jobnph.local');
+  const res = await request.get(`${API}/employer/jobs?status=PUBLISHED&limit=50`, { headers: auth(token) });
+  const items = (await res.json()).items as { id: number; slug: string; title: string; dueDate: string }[];
+  const job = items.find((j) => j.dueDate > vnDatePlus(0)) ?? items[0]; // còn hạn nộp
+  return { token, job };
+}
+
+export async function apiApply(request: Req, candidate: { token: string; cvId: number }, jobId: number): Promise<number> {
+  const res = await request.post(`${API}/applications`, { headers: auth(candidate.token), data: { jobId, cvId: candidate.cvId } });
+  expect(res.status(), await res.text()).toBe(201);
+  return (await res.json()).id as number;
+}
