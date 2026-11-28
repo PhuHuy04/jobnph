@@ -92,8 +92,11 @@ describe('Đánh giá công ty (e2e)', () => {
 
     const pendingEmp = await registerAndLogin(app, UserRole.EMPLOYER);
     const pc = await http().post('/api/v1/companies').set(bearer(pendingEmp.accessToken))
-      .send({ taxCode: '0199999999', name: 'Chưa duyệt', addresses: [{ provinceId: 1, addressDetail: 'x' }] });
-    expect((await post(c, {}, pc.body.id)).status).toBe(409);
+      .send({ taxCode: '0199999999', name: 'Công ty chưa duyệt', addresses: [{ provinceId: 1, addressDetail: 'Số 1 Phố Huế' }] });
+    expect(pc.status, JSON.stringify(pc.body)).toBe(201);
+    const notVerified = await post(c, {}, pc.body.id);
+    expect(notVerified.status).toBe(409);
+    expect(notVerified.body.message).toBe('Chỉ đánh giá được công ty đã xác minh');
 
     const unverified = await registerAndLogin(app, UserRole.CANDIDATE, { verified: false });
     expect((await post(unverified)).status).toBe(403);
