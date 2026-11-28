@@ -141,8 +141,11 @@ const isHttpUrl = (v: string) => {
   }
 };
 
-/** `now` truyền vào để test được; ô giờ là datetime-local hiểu theo giờ VN, đầu ra là ISO UTC. */
-export function interviewSchema(now: Date) {
+/**
+ * `now` truyền vào để test được; ô giờ là datetime-local hiểu theo giờ VN, đầu ra là ISO UTC.
+ * `keepAt` (ISO của lịch đang sửa): giữ nguyên giờ thì bỏ qua luật "≥ 30 phút" — sát giờ vẫn sửa được link.
+ */
+export function interviewSchema(now: Date, opts: { keepAt?: string } = {}) {
   return z
     .object({
       scheduledAt: z
@@ -154,6 +157,7 @@ export function interviewSchema(now: Date) {
             ctx.addIssue({ code: 'custom', message: 'Vui lòng chọn giờ phỏng vấn' });
             return z.NEVER;
           }
+          if (opts.keepAt && new Date(opts.keepAt).getTime() === new Date(iso).getTime()) return iso;
           const diff = new Date(iso).getTime() - now.getTime();
           if (diff < MIN_LEAD_MS) ctx.addIssue({ code: 'custom', message: 'Giờ phỏng vấn phải sau thời điểm hiện tại ít nhất 30 phút' });
           else if (diff > MAX_AHEAD_MS) ctx.addIssue({ code: 'custom', message: 'Chỉ hẹn phỏng vấn trong vòng 60 ngày tới' });

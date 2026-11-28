@@ -125,4 +125,59 @@ describe('RealtimeProvider', () => {
     expect(refreshes).toBe(1);
     expect(sockets[0].connectCalls).toBe(2);
   });
+
+  it('[review #2] connect_error (lỗi mạng) → KHÔNG gọi làm mới phiên (để socket.io tự kết nối lại)', async () => {
+    let refreshes = 0;
+    server.use(http.post('/api/v1/auth/refresh', () => ((refreshes += 1), HttpResponse.json({ accessToken: 'x', user: candidateUser }))));
+    useAuthStore.getState().setSession({ accessToken: 'tok', user: candidateUser });
+    const { sockets } = setup();
+    await waitFor(() => expect(sockets[0]?.connected).toBe(true));
+    act(() => sockets[0].fire('connect_error', new Error('xhr poll error')));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(refreshes).toBe(0);
+  });
+
+  it('[review #2] làm mới phiên lỗi MẠNG → lần sau server báo token hỏng vẫn thử lại (không kẹt vĩnh viễn)', async () => {
+    let calls = 0;
+    server.use(
+      http.post('/api/v1/auth/refresh', () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.error() : HttpResponse.json({ accessToken: 'tok-new', user: candidateUser });
+      }),
+    );
+    useAuthStore.getState().setSession({ accessToken: 'tok-old', user: candidateUser });
+    const { sockets } = setup();
+    await waitFor(() => expect(sockets[0]?.connected).toBe(true));
+    act(() => sockets[0].fire('error', { message: 'Phiên đăng nhập không hợp lệ' }));
+    await waitFor(() => expect(calls).toBe(1));
+    await new Promise((r) => setTimeout(r, 20));
+    act(() => sockets[0].fire('error', { message: 'Phiên đăng nhập không hợp lệ' }));
+    await waitFor(() => expect(sockets[0].tokens).toEqual(['tok-old', 'tok-new']));
+  });
+
+  it('[review #2] server chủ động ngắt (token hết hạn) khi vẫn đăng nhập → làm mới phiên rồi kết nối lại', async () => {
+    server.use(http.post('/api/v1/auth/refresh', () => HttpResponse.json({ accessToken: 'tok-2', user: candidateUser })));
+    useAuthStore.getState().setSession({ accessToken: 'tok-1', user: candidateUser });
+    const { sockets } = setup();
+    await waitFor(() => expect(sockets[0]?.connected).toBe(true));
+    act(() => {
+      sockets[0].connected = false;
+      sockets[0].fire('disconnect', 'io server disconnect');
+    });
+    await waitFor(() => expect(sockets[0].tokens).toEqual(['tok-1', 'tok-2']));
+  });
+
+  it('[review #2] làm mới phiên bị 401 (đã đăng xuất ở nơi khác) → dừng, không kết nối lại', async () => {
+    let calls = 0;
+    server.use(http.post('/api/v1/auth/refresh', () => ((calls += 1), HttpResponse.json({ statusCode: 401, error: 'UNAUTHORIZED', message: 'x' }, { status: 401 }))));
+    useAuthStore.getState().setSession({ accessToken: 'tok-1', user: candidateUser });
+    const { sockets } = setup();
+    await waitFor(() => expect(sockets[0]?.connected).toBe(true));
+    act(() => sockets[0].fire('disconnect', 'io server disconnect'));
+    await waitFor(() => expect(calls).toBe(1));
+    act(() => sockets[0].fire('disconnect', 'io server disconnect'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls).toBe(1);
+    expect(sockets[0].connectCalls).toBe(1);
+  });
 });

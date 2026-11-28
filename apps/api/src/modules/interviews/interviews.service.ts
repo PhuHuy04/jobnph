@@ -61,7 +61,8 @@ export class InterviewsService {
   async update(userId: number, id: number, dto: UpdateInterviewDto) {
     const saved = await this.ds.transaction(async (m) => {
       const { iv, app } = await this.lockActive(m, userId, id);
-      if (dto.scheduledAt !== undefined) {
+      // Luật "≥ 30 phút nữa" chỉ áp khi DỜI giờ — sát giờ vẫn phải sửa được link/địa điểm/ghi chú.
+      if (dto.scheduledAt !== undefined && new Date(dto.scheduledAt).getTime() !== iv.scheduledAt.getTime()) {
         iv.scheduledAt = new Date(dto.scheduledAt);
         assertScheduleTime(iv.scheduledAt);
       }

@@ -66,4 +66,18 @@ describe('Theo dõi công ty (e2e)', () => {
     }
     expect((await ds.query(`SELECT count(*)::int n FROM notifications WHERE user_id=$1`, [outsider.user.id]))[0].n).toBe(0);
   });
+
+  it('[review #3] tin đang đăng bị sửa trường quan trọng → duyệt lại → người theo dõi KHÔNG bị báo "tin mới" lần 2', async () => {
+    const f = await registerAndLogin(app, UserRole.CANDIDATE);
+    await follow(f);
+    const job = await publishedJob(app, emp, admin, jobBody(catId, { title: 'Nhân viên kinh doanh khu vực' }));
+    const count = async () =>
+      (await ds.query(`SELECT count(*)::int n FROM notifications WHERE user_id=$1 AND type='FOLLOWED_COMPANY_NEW_JOB'`, [f.user.id]))[0].n as number;
+    expect(await count()).toBe(1);
+    const edit = await http().patch(`/api/v1/employer/jobs/${job.id}`).set(bearer(emp.accessToken)).send({ salaryMax: 30000000 });
+    expect(edit.status).toBe(200);
+    expect(edit.body.status).toBe('PENDING');
+    expect((await http().post(`/api/v1/admin/jobs/${job.id}/approve`).set(bearer(admin.accessToken))).status).toBe(200);
+    expect(await count()).toBe(1);
+  });
 });

@@ -28,3 +28,11 @@ describe('interviewSchema — trùng luật backend (interview-rules.ts)', () =>
     expect(firstError({ durationMinutes: '500' })).toBe('Thời lượng từ 15 đến 480 phút');
   });
 });
+
+describe('[review #4] interviewSchema khi sửa lịch sát giờ', () => {
+  it('giữ nguyên giờ cũ (dù chỉ còn 10 phút) → hợp lệ; đổi sang giờ khác quá gần → vẫn lỗi', () => {
+    const keepAt = '2026-11-29T03:10:00.000Z'; // 10:10 VN, now = 10:00 VN
+    expect(interviewSchema(now, { keepAt }).safeParse({ ...ok, scheduledAt: '2026-11-29T10:10' }).success).toBe(true);
+    expect(interviewSchema(now, { keepAt }).safeParse({ ...ok, scheduledAt: '2026-11-29T10:15' }).error?.issues[0].message).toBe('Giờ phỏng vấn phải sau thời điểm hiện tại ít nhất 30 phút');
+  });
+});

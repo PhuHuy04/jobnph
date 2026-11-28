@@ -50,14 +50,18 @@ function InterviewForm({ applicationId, interview, onDone }: { applicationId: nu
   const queryClient = useQueryClient();
   const form = useForm<InterviewFormInput, unknown, InterviewFormValues>({
     // Tính "bây giờ" mỗi lần kiểm tra → form để mở lâu vẫn đúng luật 30 phút
-    resolver: (values, ctx, opts) => zodResolver(interviewSchema(new Date()))(values, ctx, opts),
+    resolver: (values, ctx, opts) => zodResolver(interviewSchema(new Date(), { keepAt: interview?.scheduledAt }))(values, ctx, opts),
     defaultValues: interview ? fromInterview(interview) : empty,
   });
   const mode = useWatch({ control: form.control, name: 'mode' });
   const mutation = useMutation({
-    // Dời lịch gửi note '' để xóa được ghi chú cũ; hẹn mới bỏ note trống
-    mutationFn: (v: InterviewFormValues) =>
-      interview ? updateInterview(interview.id, { ...v, note: v.note ?? '' }) : scheduleInterview(applicationId, v),
+    // Dời lịch: gửi note '' để xóa được ghi chú cũ; giờ không đổi thì không gửi scheduledAt. Hẹn mới bỏ note trống.
+    mutationFn: (v: InterviewFormValues) => {
+      if (!interview) return scheduleInterview(applicationId, v);
+      const { scheduledAt, ...rest } = v;
+      const sameTime = new Date(scheduledAt).getTime() === new Date(interview.scheduledAt).getTime();
+      return updateInterview(interview.id, { ...rest, note: v.note ?? '', ...(sameTime ? {} : { scheduledAt }) });
+    },
     onSuccess: () => {
       toast.success(interview ? 'Đã dời lịch và báo cho ứng viên' : 'Đã hẹn phỏng vấn và báo cho ứng viên');
       void queryClient.invalidateQueries({ queryKey: qk.employer.all });

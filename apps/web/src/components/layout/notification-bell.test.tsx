@@ -1,4 +1,6 @@
-import { screen } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '../../../test/msw/server';
@@ -25,5 +27,25 @@ describe('Chuông thông báo', () => {
     const link = await screen.findByRole('link', { name: /Thông báo/ });
     expect(link).toHaveAttribute('href', '/nha-tuyen-dung/thong-bao');
     expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+
+  it('[review #2] dự phòng khi realtime đứt: quay lại tab → tải lại số chưa đọc', async () => {
+    useAuthStore.getState().setSession({ accessToken: 't', user: candidateUser });
+    let calls = 0;
+    server.use(http.get('/api/v1/notifications/unread-count', () => ((calls += 1), HttpResponse.json({ count: calls }))));
+    // Dùng đúng mặc định của app (query-client.ts tắt refetchOnWindowFocus) để test sát thực tế
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter><NotificationBell /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('1')).toBeInTheDocument();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText('2')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
   });
 });

@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
+import { Toaster } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { employerUser } from '../../../test/fixtures';
 import { server } from '../../../test/msw/server';
@@ -60,6 +61,19 @@ describe('Bảng ứng viên dạng cột', () => {
     const before = fetches;
     await userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
     await vi.waitFor(() => expect(patched).toEqual([{ id: '2', body: { status: 'INTERVIEW', note: 'Hẹn tuần sau' } }]));
+    await vi.waitFor(() => expect(fetches).toBeGreaterThan(before));
+  });
+
+  it('[review #7] bấm Xác nhận rồi đóng hộp thoại ngay khi đang lưu → vẫn báo thành công và tải lại cột (không lỗi)', async () => {
+    server.use(http.patch('/api/v1/employer/applications/:id/status', async () => (await delay(400), HttpResponse.json({}))));
+    renderWithProviders(<><ApplicantsBoard jobId={9} /><Toaster /></>);
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Chuyển Ứng viên 2 sang…' }), 'INTERVIEW');
+    const dialog = await screen.findByRole('dialog');
+    const before = fetches;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); // đã đóng trong lúc request còn chạy
+    expect(await screen.findByText('Đã chuyển Ứng viên 2 sang "Phỏng vấn"')).toBeInTheDocument();
     await vi.waitFor(() => expect(fetches).toBeGreaterThan(before));
   });
 });

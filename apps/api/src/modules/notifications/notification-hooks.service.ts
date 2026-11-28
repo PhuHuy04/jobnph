@@ -29,7 +29,7 @@ export class NotificationHooksService implements OnModuleInit {
         });
       }
     });
-    this.jobs.onReviewed(async (m, job, approved) => {
+    this.jobs.onReviewed(async (m, job, approved, { firstPublish }) => {
       if (!job.createdBy) return;
       await this.notifications.create(m, {
         userId: job.createdBy,
@@ -39,7 +39,8 @@ export class NotificationHooksService implements OnModuleInit {
         link: `/nha-tuyen-dung/tin-tuyen-dung/${job.id}`,
         data: { jobId: job.id },
       });
-      if (!approved) return;
+      // Chỉ báo người theo dõi khi tin đăng LẦN ĐẦU — duyệt lại sau khi NTD sửa lương/tiêu đề không phải "tin mới".
+      if (!approved || !firstPublish) return;
       // Báo những người theo dõi công ty (vẫn trong transaction duyệt → realtime chỉ đẩy sau khi commit).
       const followerIds = await this.follows.followerIds(m, job.companyId);
       if (!followerIds.length) return;

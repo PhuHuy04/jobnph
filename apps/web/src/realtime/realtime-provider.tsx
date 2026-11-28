@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { refreshSession } from '@/api/client';
+import { apiStatus } from '@/api/errors';
 import { Notification } from '@/api/schemas/notifications';
 import { qk } from '@/api/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
@@ -19,7 +20,8 @@ type Props = { children: ReactNode; socketFactory?: SocketFactory; navigate?: (t
  * Giữ 1 kết nối Socket.IO khi đã đăng nhập:
  * - nhận 'notification' → làm mới cache liên quan + toast (bấm "Xem" để mở link);
  * - 'ready' (vừa vào phòng, kể cả sau khi mất mạng) → làm mới số chưa đọc vì có thể đã lỡ thông báo;
- * - token hết hạn (server gửi 'error' / connect_error) → làm mới phiên 1 lần rồi kết nối lại;
+ * - token hết hạn (server gửi 'error' hoặc chủ động ngắt) → làm mới phiên 1 lần rồi kết nối lại;
+ *   làm mới lỗi mạng thì lần sau thử lại, bị 401/403 thì dừng; lỗi mạng của socket để socket.io tự xử lý;
  * - đăng xuất hoặc đổi tài khoản → ngắt kết nối cũ.
  */
 export function RealtimeProvider({ children, socketFactory = createSocket, navigate = defaultNavigate }: Props) {
@@ -48,28 +50,38 @@ export function RealtimeProvider({ children, socketFactory = createSocket, navig
       retried = false;
       void queryClient.invalidateQueries({ queryKey: qk.notifications.all });
     };
-    const onAuthError = async () => {
+    /** Token không còn hợp lệ → làm mới phiên 1 lần rồi kết nối lại. */
+    const reauth = async () => {
       if (retried || closed) return;
       retried = true;
       try {
         useAuthStore.getState().setSession(await refreshSession());
         if (!closed) socket.connect();
-      } catch {
-        // refresh thất bại: interceptor/axios xử lý đăng xuất nếu 401; ở đây chỉ thôi kết nối lại
+      } catch (e) {
+        // 401/403 = phiên đã kết thúc (đăng xuất nơi khác, bị khóa) → dừng hẳn.
+        // Lỗi mạng / máy chủ tạm lỗi → cho phép thử lại ở lần báo lỗi sau, không kẹt vĩnh viễn.
+        const status = apiStatus(e);
+        if (status !== 401 && status !== 403) retried = false;
       }
+    };
+    const onAuthError = () => void reauth();
+    // Server chủ động ngắt (token hết hạn, phiên bị thu hồi) thì socket.io KHÔNG tự kết nối lại → mình tự xử lý.
+    // Lỗi mạng (connect_error, 'transport close'…) để socket.io tự kết nối lại, không đụng tới phiên.
+    const onDisconnect = (reason: string) => {
+      if (reason === 'io server disconnect') void reauth();
     };
 
     socket.on('notification', onNotification);
     socket.on('ready', onReady);
     socket.on('error', onAuthError);
-    socket.on('connect_error', onAuthError);
+    socket.on('disconnect', onDisconnect);
     socket.connect();
     return () => {
       closed = true;
       socket.off('notification', onNotification);
       socket.off('ready', onReady);
       socket.off('error', onAuthError);
-      socket.off('connect_error', onAuthError);
+      socket.off('disconnect', onDisconnect);
       socket.disconnect();
     };
   }, [status, userId, socketFactory, navigate, queryClient]);

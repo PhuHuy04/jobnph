@@ -174,4 +174,18 @@ describe('Hẹn phỏng vấn (e2e)', () => {
     expect(mine.body.items).toHaveLength(1);
     expect(mine.body.items[0]).toMatchObject({ applicationId: id, job: { title: expect.any(String) }, company: { name: expect.any(String) } });
   });
+
+  it('[review #4] 10 phút trước giờ hẹn vẫn sửa được link (giờ giữ nguyên, kể cả gửi lại đúng giờ cũ); đổi sang giờ quá gần → 400', async () => {
+    const { c, id } = await applicationAt('SHORTLISTED');
+    const iv = (await schedule(id)).body;
+    const soon = new Date(Date.now() + 10 * 60_000);
+    await ds.query(`UPDATE interviews SET scheduled_at = $2 WHERE id = $1`, [iv.id, soon]);
+    const patch = (body: object) => http().patch(`/api/v1/employer/interviews/${iv.id}`).set(bearer(emp.accessToken)).send(body);
+    const r1 = await patch({ locationOrLink: 'https://meet.google.com/link-moi' });
+    expect(r1.status).toBe(200);
+    expect(r1.body.locationOrLink).toBe('https://meet.google.com/link-moi');
+    expect((await patch({ scheduledAt: soon.toISOString(), note: 'Link mới ở trên' })).status).toBe(200);
+    expect((await patch({ scheduledAt: new Date(Date.now() + 5 * 60_000).toISOString() })).status).toBe(400);
+    expect(await notifs(c, 'INTERVIEW_UPDATED')).toBe(2);
+  });
 });

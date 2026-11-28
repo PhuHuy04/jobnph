@@ -55,6 +55,24 @@ describe('Hộp thoại hẹn / dời lịch phỏng vấn', () => {
     expect(screen.getByLabelText(/Link phòng họp/)).toHaveValue(iv.locationOrLink);
     await userEvent.click(screen.getByRole('button', { name: 'Lưu lịch mới' }));
     expect(await screen.findByText('Lịch phỏng vấn đã bị hủy')).toBeInTheDocument();
-    expect(body).toMatchObject({ scheduledAt: iv.scheduledAt, durationMinutes: 45, note: 'Mang theo laptop' });
+    expect(body).toMatchObject({ durationMinutes: 45, note: 'Mang theo laptop' });
+    expect(body).not.toHaveProperty('scheduledAt'); // giờ không đổi → không gửi
+  });
+
+  it('[review #4] lịch còn 10 phút nữa: sửa link (giờ giữ nguyên) vẫn lưu được', async () => {
+    const soon = new Date(Date.now() + 10 * 60_000);
+    soon.setUTCSeconds(0, 0);
+    const iv = interview({ scheduledAt: soon.toISOString() });
+    let body: Record<string, unknown> | undefined;
+    server.use(http.patch('/api/v1/employer/interviews/501', async ({ request }) => ((body = (await request.json()) as Record<string, unknown>), HttpResponse.json(iv))));
+    const onOpenChange = vi.fn();
+    renderWithProviders(<InterviewDialog open onOpenChange={onOpenChange} applicationId={77} interview={iv} />);
+    const link = screen.getByLabelText(/Link phòng họp/);
+    await userEvent.clear(link);
+    await userEvent.type(link, 'https://meet.google.com/link-moi');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu lịch mới' }));
+    await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(body).toMatchObject({ locationOrLink: 'https://meet.google.com/link-moi' });
+    expect(body).not.toHaveProperty('scheduledAt'); // giờ không đổi → không gửi
   });
 });

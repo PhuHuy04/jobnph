@@ -6,7 +6,10 @@ import { qk } from '@/api/query-keys';
 import { notificationsPathFor } from '@/app/home-path';
 import { useAuthStore } from '@/stores/auth-store';
 
-/** Số chưa đọc: tải 1 lần, sau đó RealtimeProvider làm mới khi có thông báo mới qua Socket.IO (không polling). */
+/**
+ * Số chưa đọc: RealtimeProvider làm mới khi có thông báo qua Socket.IO.
+ * Dự phòng nếu kết nối realtime đứt: tải lại khi quay về tab và mỗi 5 phút (rẻ, chỉ 1 câu COUNT).
+ */
 export function NotificationBell() {
   const user = useAuthStore((s) => s.user);
   const path = user ? notificationsPathFor(user.role) : null;
@@ -14,6 +17,8 @@ export function NotificationBell() {
     queryKey: qk.notifications.unread,
     queryFn: getUnreadCount,
     enabled: !!path,
+    refetchOnWindowFocus: true,
+    refetchInterval: 5 * 60_000,
   });
   if (!path) return null;
   const count = data?.count ?? 0;
