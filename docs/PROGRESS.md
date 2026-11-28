@@ -22,8 +22,8 @@
 | 4 | Ngành nghề, kỹ năng | ✅ | unit 5/5 · e2e 8/8 |
 | 5 | Hồ sơ ứng viên, lưu file | ✅ | unit 6/6 · e2e 10/10 |
 | 6 | CV upload | ✅ | e2e 9/9 |
-| 7 | Công ty, duyệt công ty | ⏭️ | |
-| 8 | Tin tuyển dụng, tìm kiếm, cron hết hạn | ⬜ | |
+| 7 | Công ty, duyệt công ty | ✅ | e2e 13/13 |
+| 8 | Tin tuyển dụng, tìm kiếm, cron hết hạn | ⏭️ | |
 | 9 | Ứng tuyển, transaction, thông báo | ⬜ | |
 | 10 | Lưu việc làm, quản trị người dùng | ⬜ | |
 | 11 | Seed dữ liệu demo, README | ⬜ | |
@@ -38,12 +38,13 @@
 - **Task 4** — Ngành nghề dạng cây 2 cấp (`GET /categories` + CRUD admin, chặn cấp 3, chặn xóa khi còn ngành con/đang dùng), kỹ năng (`GET /skills?q=` tìm không dấu bằng trigram + CRUD admin, trùng tên → 409), hàm `toSlug`/`uniqueSlug`/`normalizeKeyword`.
 - **Task 5** — Bảng `candidate_profiles` (tạo trong cùng transaction khi đăng ký ứng viên), `GET/PATCH /candidates/me` (kiểm tra SĐT, phường thuộc tỉnh, đồng bộ họ tên sang `users`), upload avatar; `StorageService` lưu file theo uuid, kiểm tra magic bytes, chặn path traversal; ảnh public tại `/uploads/avatar|logo|cover`, CV không public.
 - **Task 6** — Bảng `cvs` (partial unique index: tối đa 1 CV mặc định), `POST/GET/PATCH/DELETE /cvs`, `POST /cvs/:id/default`, `GET /cvs/:id/file` (stream PDF inline, giữ tên tiếng Việt); tối đa 10 CV; CV đầu tiên tự là mặc định, xóa CV mặc định → CV mới nhất lên thay; khóa advisory lock theo ứng viên chống race; CV của người khác → 404.
+- **Task 7** — Bảng `companies`, `company_addresses`, `company_members`; NTD (đã xác minh email) tạo công ty → OWNER, sửa hồ sơ (REJECTED/đổi tên-MST khi VERIFIED → về PENDING), logo/ảnh bìa, thay 1–10 địa chỉ; trang công khai chỉ hiện công ty VERIFIED (không lộ MST), tìm theo tên không dấu + lọc tỉnh; admin duyệt/từ chối (khóa dòng chống duyệt trùng, gửi mail cho chủ công ty); mô tả HTML được lọc chống XSS.
 
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Task 7** — Công ty: NTD tạo/sửa hồ sơ công ty, logo/ảnh bìa, nhiều địa chỉ; admin duyệt/từ chối; trang công ty công khai.
+- **Task 8** — Tin tuyển dụng: vòng đời DRAFT→PENDING→PUBLISHED→CLOSED/EXPIRED, admin duyệt tin, tìm kiếm không dấu (tsvector + trigram), bộ lọc, đếm lượt xem, cron hết hạn.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
