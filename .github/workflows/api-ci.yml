@@ -1,0 +1,72 @@
+# CI cho backend: mỗi lần push/PR có thay đổi ở apps/api → kiểm tra code, chạy toàn bộ test.
+name: API CI
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/api/**', 'package-lock.json', '.github/workflows/api-ci.yml']
+  pull_request:
+    paths: ['apps/api/**', 'package-lock.json', '.github/workflows/api-ci.yml']
+
+concurrency:
+  group: api-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: jobnph
+          POSTGRES_PASSWORD: jobnph
+          POSTGRES_DB: jobnph_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U jobnph"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL_TEST: postgres://jobnph:jobnph@localhost:5432/jobnph_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Kiểm tra code (lint + type)
+        working-directory: apps/api
+        run: |
+          npm run lint
+          npx tsc --noEmit
+
+      - name: Unit test
+        working-directory: apps/api
+        run: npm test
+
+      - name: E2E test + coverage (ngưỡng 80% dòng cho service & máy trạng thái)
+        working-directory: apps/api
+        run: npm run test:cov
+
+      - name: Build
+        working-directory: apps/api
+        run: npm run build
+
+      - name: Lưu báo cáo coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/coverage
+          retention-days: 7

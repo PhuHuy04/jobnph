@@ -7,8 +7,8 @@
 
 | Kế hoạch | Nội dung | Trạng thái |
 |---|---|---|
-| KH1 | Backend lõi (Lớp 1) | 🔄 Đang làm |
-| KH2 | Frontend lõi (Lớp 1) | ⬜ |
+| KH1 | Backend lõi (Lớp 1) | ✅ Xong (28/11) — 196 test, coverage 96% |
+| KH2 | Frontend lõi (Lớp 1) | ⏭️ Tiếp theo |
 | KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ⬜ |
 | KH4 | Docker prod, CI/CD, deploy Oracle + HTTPS | ⬜ |
 
@@ -27,7 +27,7 @@
 | 9 | Ứng tuyển, transaction, thông báo | ✅ | unit 21/21 · e2e 20/20 |
 | 10 | Lưu việc làm, quản trị người dùng | ✅ | e2e 11/11 |
 | 11 | Seed dữ liệu demo, README | ✅ | e2e 5/5 · seed demo 3,2 giây |
-| 12 | CI, rà soát cuối KH1 | ⏭️ | |
+| 12 | CI, rà soát cuối KH1 | ✅ | unit 57/57 · e2e 139/139 · coverage 96% dòng |
 
 ---
 
@@ -43,12 +43,13 @@
 - **Task 9** — Bảng `applications` (UNIQUE job+ứng viên), `application_status_history`, `notifications`; máy trạng thái hồ sơ + unit test; ứng viên nộp (chép CV snapshot, transaction, báo cho NTD), xem danh sách/chi tiết + dòng thời gian, rút hồ sơ; NTD xem hồ sơ theo tin (đếm theo trạng thái), mở hồ sơ tự chuyển VIEWED, đổi trạng thái trong transaction có khóa dòng, ghi chú nội bộ, tải CV đã nộp; API thông báo; thông báo khi duyệt công ty/tin. Test chứng minh: 2 request cùng lúc → [201, 409]; lỗi giữa chừng → rollback toàn bộ.
 - **Task 10** — Bảng `saved_jobs` (lưu idempotent bằng `ON CONFLICT DO NOTHING`), `GET/PUT/DELETE /saved-jobs`, `/saved-jobs/ids`, cờ `isOpen` khi tin đã đóng/hết hạn; admin `GET /admin/users` (lọc vai trò/trạng thái, tìm tên không dấu hoặc email), khóa (có lý do, thu hồi mọi phiên, không khóa được admin), mở khóa.
 - **Task 11** — `npm run seed:demo` (tự chạy migration còn thiếu, chạy lại không nhân đôi nhờ cờ `created_by = 0`): 20 ngành + 46 ngành con, 60 kỹ năng, tài khoản demo 3 vai trò (mật khẩu `Demo@123`), 200 công ty (190/7/3 theo trạng thái), 3.000 tin, 5.000 ứng viên có hồ sơ + CV PDF mẫu, 12.021 hồ sơ ứng tuyển có lịch sử hợp lệ theo máy trạng thái, việc đã lưu và thông báo cho tài khoản demo; `seed:big` (quy mô như file thầy, chạy theo lô); `seed:admin` cho production; README hướng dẫn chạy dự án.
+- **Task 12** — Ngưỡng coverage 80% dòng cho service + máy trạng thái (hiện 96,3% dòng / 80,1% nhánh); GitHub Actions `api-ci.yml` (PostgreSQL 17, lint, kiểu, unit, e2e + coverage, build; đã kiểm bằng actionlint); chạy thử bản build production với dữ liệu demo: health, Swagger, tìm "ke toan", đăng nhập NTD đều OK; tài liệu học `13-test.md`.
 
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Task 12** — GitHub Actions CI cho API (lint, test, e2e với PostgreSQL 17, ngưỡng coverage 80%), rà soát cuối Kế hoạch 1.
+- **Kế hoạch 2 — Frontend lõi**: dựng React app, trang công khai (trang chủ, tìm việc, chi tiết tin, công ty), đăng nhập/đăng ký, khu vực ứng viên, nhà tuyển dụng, admin.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.

@@ -118,11 +118,15 @@ export class JobsService {
     const merged = Object.assign(new Job(), job, cleaned);
     this.normalizeSalary(merged);
     await this.validate({
-      ...merged,
-      dueDate: dto.dueDate ?? (job.status === JobStatus.PUBLISHED ? undefined : merged.dueDate),
+      categoryId: merged.categoryId,
+      salaryMin: merged.salaryMin,
+      salaryMax: merged.salaryMax,
+      salaryNegotiable: merged.salaryNegotiable,
+      // Tin đang đăng: chỉ kiểm tra hạn nộp khi NTD đổi hạn (hạn cũ có thể đã gần hết)
+      dueDate: dto.dueDate ?? (job.status === JobStatus.PUBLISHED ? undefined : (merged.dueDate ?? undefined)),
       locations,
       skillIds,
-    } as Partial<CreateJobDto>);
+    });
 
     await this.ds.transaction(async (m) => {
       if (cleaned.title && cleaned.title !== job.title) merged.slug = `${toSlug(cleaned.title)}-${job.id}`;

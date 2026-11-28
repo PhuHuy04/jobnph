@@ -76,7 +76,7 @@ describe('Ứng tuyển (e2e)', () => {
     const c = await newCandidate();
     const job = await newJob();
     const [a, b] = await Promise.all([apply(c, job.id), apply(c, job.id)]);
-    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 409]);
     const [{ n }] = await ds.query(`SELECT count(*)::int AS n FROM applications WHERE job_id = $1 AND candidate_id = $2`, [job.id, c.user.id]);
     expect(n).toBe(1);
   });

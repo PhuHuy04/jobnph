@@ -23,5 +23,13 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 60000,
     env: testEnv,
+    // Coverage tính trên logic nghiệp vụ (service + máy trạng thái), đo khi chạy e2e
+    coverage: {
+      provider: 'v8',
+      include: ['src/modules/**/*.service.ts', 'src/modules/**/*.machine.ts'],
+      reporter: ['text-summary', 'html', 'json-summary'],
+      reportsDirectory: './coverage',
+      thresholds: { lines: 80 },
+    },
   },
 });
