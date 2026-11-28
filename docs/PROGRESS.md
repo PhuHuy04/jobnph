@@ -9,7 +9,7 @@
 |---|---|---|
 | KH1 | Backend lõi (Lớp 1) | ✅ Xong (28/11) — 208 test, coverage 96% |
 | KH2 | Frontend lõi (Lớp 1) | ✅ Xong (28/11) — 205 unit · 25 contract · 7 E2E |
-| KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ✅ Xong (29/11) — backend 73 unit · 192 e2e; web 274 unit · 33 contract · 11 E2E |
+| KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ✅ Xong (29/11) — backend 73 unit · 197 e2e; web 285 unit · 33 contract · 11 E2E |
 | KH4 | Docker prod, CI/CD, deploy Oracle + HTTPS | ⬜ |
 
 ## KH1 — Backend lõi
@@ -136,6 +136,18 @@
   - PDF nhúng font Be Vietnam Pro nên giữ đúng dấu tiếng Việt.
   - Lưu cả JSON (để sửa lại) lẫn PDF; ứng tuyển bằng CV online y như CV tải lên.
 - **Tài liệu học:** `08-realtime-thong-bao`, `12-cv-builder`; cập nhật 00, 05 (thống kê theo giờ VN), 06 (phỏng vấn), 13 (test Lớp 2).
+- **Rà soát cuối KH3:** reviewer độc lập kết luận 0 lỗi nghiêm trọng, 4 lỗi nên sửa. Đã sửa hết, mỗi lỗi có test đỏ trước, xanh sau:
+  1. Tab đã đăng xuất vẫn nhận thông báo realtime:
+     - Access token mang id phiên (`sid`); đăng xuất thì ngắt socket của đúng phiên đó.
+     - Socket tự ngắt khi access token hết hạn.
+     - Thêm test cho trường hợp đặt lại mật khẩu.
+  2. Mất mạng lúc làm mới phiên làm realtime dừng hẳn:
+     - Lỗi mạng thì cho thử lại; chỉ dừng khi server trả 401/403.
+     - Server chủ động ngắt thì tự kết nối lại.
+     - Chuông tải lại khi quay về tab và mỗi 5 phút làm dự phòng.
+  3. Người theo dõi bị báo "tin mới" lặp lại mỗi lần tin sửa xong được duyệt lại → chỉ báo lần đăng đầu tiên.
+  4. Sát giờ phỏng vấn (dưới 30 phút) không sửa được link → luật 30 phút chỉ áp dụng khi đổi giờ.
+  - Thêm 2 lỗi reviewer nêu được thử tái hiện bằng test nhưng không xảy ra thật: đóng hộp thoại kéo thả khi đang lưu; mô tả rất dài trong PDF. Giữ test làm bảo vệ.
 
 ## 🔄 Đang làm
 - (chưa có)
@@ -169,6 +181,14 @@
 - KH3: Seed demo ~14 giây (tính cả khởi động); riêng phần Lớp 2 ~0,4 giây.
 
 ## 🗂️ Việc nhỏ để sau (reviewer gợi ý, chưa ảnh hưởng người dùng)
+**Từ rà soát KH3:**
+- Subscriber realtime: nếu sau này dùng transaction lồng nhau (savepoint) thì chỉ đẩy khi transaction ngoài cùng commit (hiện chưa có chỗ nào lồng).
+- Sửa CV online: nếu xóa file cũ lỗi quyền ghi, có thể xóa nhầm file mới → đưa việc dọn file cũ ra ngoài `try`.
+- Luật URL/email ở form CV (FE) lỏng hơn backend (vd `http://localhost` qua FE nhưng BE báo lỗi; thông báo vẫn hiện).
+- Hộp thoại hủy lịch giữ lại lý do đã gõ khi mở cho lịch khác.
+- Lịch phỏng vấn của NTD chưa tự làm mới khi ứng viên rút hồ sơ; `getMyInterviews` chưa dùng ở giao diện.
+- KH4: Nginx cho `/socket.io` cần header `Upgrade`/`Connection` và `proxy_read_timeout` dài.
+
 **Từ KH3:**
 - Bảng cột chỉ tải 50 thẻ mỗi cột (cột nhiều hơn có dòng "Còn N hồ sơ — xem ở dạng bảng").
 - Trang "nhà" sau khi đăng nhập vẫn là tin tuyển dụng (NTD) và duyệt công ty (admin); dashboard nằm ở mục "Tổng quan".
