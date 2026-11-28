@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
@@ -23,7 +24,10 @@ type Meta = { ip?: string | null; userAgent?: string | null };
 
 @Injectable()
 export class TokenService {
-  constructor(@InjectRepository(RefreshToken) private readonly repo: Repository<RefreshToken>) {}
+  constructor(
+    @InjectRepository(RefreshToken) private readonly repo: Repository<RefreshToken>,
+    @Optional() private readonly realtime?: RealtimeGateway,
+  ) {}
 
   /** Phát refresh token mới. familyId không truyền = lần đăng nhập mới. */
   async issue(userId: number, meta: Meta, familyId: string = randomUUID()) {
@@ -103,8 +107,10 @@ export class TokenService {
     await this.repo.update({ familyId, revokedAt: IsNull() }, REVOKE());
   }
 
+  /** Thu hồi mọi phiên (khóa tài khoản, đặt lại mật khẩu, token bị đánh cắp) + ngắt socket realtime đang mở. */
   async revokeAllForUser(userId: number): Promise<void> {
     await this.repo.update({ userId, revokedAt: IsNull() }, REVOKE());
+    this.realtime?.disconnectUser(userId);
   }
 
   /** 3h sáng mỗi ngày: dọn token đã hết hạn quá 1 ngày. */

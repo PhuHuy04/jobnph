@@ -21,12 +21,20 @@ export class NotificationsService {
   /**
    * Tạo thông báo BẰNG EntityManager của transaction đang chạy → nếu nghiệp vụ chính lỗi,
    * thông báo cũng bị hủy theo (không có chuyện "báo trúng tuyển" mà trạng thái chưa đổi).
-   * (Kế hoạch 3: sau khi commit sẽ đẩy realtime qua Socket.IO.)
+   * Realtime: NotificationSubscriber gom bản ghi này và chỉ đẩy qua Socket.IO SAU KHI commit.
    */
   async create(m: EntityManager, input: CreateNotificationInput): Promise<Notification> {
     return m.save(
       m.create(Notification, { ...input, link: input.link ?? null, data: input.data ?? null }),
     );
+  }
+
+  /** Tạo nhiều thông báo (vd. báo mọi người theo dõi công ty). Dùng m.save theo lô để subscriber vẫn thấy từng bản ghi. */
+  async createMany(m: EntityManager, inputs: CreateNotificationInput[]): Promise<Notification[]> {
+    const rows = inputs.map((i) => m.create(Notification, { ...i, link: i.link ?? null, data: i.data ?? null }));
+    const out: Notification[] = [];
+    for (let i = 0; i < rows.length; i += 500) out.push(...(await m.save(rows.slice(i, i + 500))));
+    return out;
   }
 
   async list(userId: number, q: PaginationQueryDto & { unreadOnly?: boolean }) {
