@@ -33,4 +33,8 @@ export const Cv = z.object({
 });
 export type Cv = z.infer<typeof Cv>;
 
+/** GET /cvs/:id — kèm nội dung CV tạo online (null với CV upload). Nội dung chi tiết kiểm bằng cvBuilderSchema ở trang tạo CV. */
+export const CvDetail = Cv.extend({ builderData: z.record(z.string(), z.unknown()).nullable() });
+export type CvDetail = z.infer<typeof CvDetail>;
+
 export const AvatarResponse = z.object({ avatarUrl: z.string().nullable() });

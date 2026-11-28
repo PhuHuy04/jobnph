@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, FileText, Pencil, Star, Trash2, Upload } from 'lucide-react';
+import { Eye, FilePlus2, FileText, PenLine, Pencil, Star, Trash2, Upload } from 'lucide-react';
+import { Link } from 'react-router';
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { cvFilePath, deleteCv, getMyCvs, renameCv, setDefaultCv, uploadCv } from '@/api/endpoints/cvs';
@@ -8,6 +9,7 @@ import { qk } from '@/api/query-keys';
 import type { Cv } from '@/api/schemas/candidate';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, PageTitle } from '@/components/ui/card';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -32,7 +34,17 @@ export function CvsPage() {
 
   return (
     <div>
-      <PageTitle title="CV của tôi" description="CV mặc định được chọn sẵn khi bạn ứng tuyển. Khi nộp, hệ thống lưu lại bản sao CV nên sửa/xóa CV sau đó không ảnh hưởng hồ sơ đã nộp." />
+      <PageTitle
+        title="CV của tôi"
+        description="CV mặc định được chọn sẵn khi bạn ứng tuyển. Khi nộp, hệ thống lưu lại bản sao CV nên sửa/xóa CV sau đó không ảnh hưởng hồ sơ đã nộp."
+        actions={
+          full ? null : (
+            <Link to="/ung-vien/cv/tao" className={buttonVariants({ variant: 'accent' })}>
+              <FilePlus2 className="size-4" /> Tạo CV online
+            </Link>
+          )
+        }
+      />
       <UploadForm disabled={full} onUploaded={refresh} />
       {full && <p className="mt-2 text-sm text-amber-700">Bạn đã có tối đa 10 CV. Hãy xóa bớt CV cũ để tải CV mới.</p>}
 
@@ -52,6 +64,7 @@ export function CvsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold text-slate-900">{cv.title}</h3>
                     {cv.isDefault && <Badge tone="accent">Mặc định</Badge>}
+                    {cv.type === 'BUILDER' && <Badge tone="purple">Tạo online</Badge>}
                   </div>
                   <p className="text-xs text-slate-500">
                     {cv.fileName} · {formatFileSize(cv.fileSize)} · cập nhật {formatDate(cv.modifiedAt)}
@@ -61,6 +74,11 @@ export function CvsPage() {
                   <Button size="sm" variant="ghost" onClick={() => openBlob(cvFilePath(cv.id)).catch((e) => toast.error(getErrorMessage(e)))}>
                     <Eye className="size-4" /> Xem
                   </Button>
+                  {cv.type === 'BUILDER' && (
+                    <Link to={`/ung-vien/cv/${cv.id}/sua`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                      <PenLine className="size-4" /> Sửa
+                    </Link>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => setRenaming(cv)}>
                     <Pencil className="size-4" /> Đổi tên
                   </Button>

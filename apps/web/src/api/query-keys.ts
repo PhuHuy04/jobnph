@@ -25,6 +25,7 @@ export const qk = {
     all: ['me'] as const,
     profile: ['me', 'profile'] as const,
     cvs: ['me', 'cvs'] as const,
+    cv: (id: number) => ['me', 'cv', id] as const,
     applications: (params: object) => ['me', 'applications', params] as const,
     application: (id: number) => ['me', 'application', id] as const,
     appliedIds: ['me', 'applied-ids'] as const,
