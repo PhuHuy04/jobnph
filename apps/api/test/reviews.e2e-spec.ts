@@ -149,7 +149,7 @@ describe('Đánh giá công ty (e2e)', () => {
       ...cs.slice(1).map((c, i) => post(c, { rating: (i % 5) + 1 })),
       http().post(`/api/v1/admin/reviews/${first.id}/hide`).set(bearer(admin.accessToken)).send({ reason: 'Spam quảng cáo' }),
     ]);
-    expect(results.map((r) => r.status).sort()).toEqual([200, ...Array(9).fill(201)].sort());
+    expect(results.map((r) => r.status).sort((x, y) => x - y)).toEqual([200, ...Array(9).fill(201)]);
     expect(await company()).toEqual(await truth());
     expect((await company()).count).toBe(9);
   });
@@ -157,7 +157,7 @@ describe('Đánh giá công ty (e2e)', () => {
   it('cùng 1 ứng viên gửi 2 lần đồng thời → 1 thành công, 1 bị 409 (không 500)', async () => {
     const c = await candidate();
     const [a, b] = await Promise.all([post(c), post(c)]);
-    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect([a.status, b.status].sort((x, y) => x - y)).toEqual([201, 409]);
     expect(await company()).toEqual({ avg: 4, count: 1 });
   });
 });

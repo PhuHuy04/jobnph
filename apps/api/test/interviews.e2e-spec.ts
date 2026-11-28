@@ -162,7 +162,7 @@ describe('Hẹn phỏng vấn (e2e)', () => {
     const list = await http().get('/api/v1/employer/interviews').set(bearer(emp.accessToken));
     expect(list.status).toBe(200);
     const times = list.body.items.map((x: { scheduledAt: string }) => x.scheduledAt);
-    expect([...times].sort()).toEqual(times);
+    expect([...times].sort((a: string, b: string) => a.localeCompare(b))).toEqual(times);
     expect(list.body.items[0]).toHaveProperty('candidate.fullName');
     expect(list.body.items[0]).toHaveProperty('job.title');
     expect(list.body.items[0]).toHaveProperty('application.id');

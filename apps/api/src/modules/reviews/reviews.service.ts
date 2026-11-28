@@ -90,7 +90,16 @@ export class ReviewsService {
         if (c.verify_status !== 'VERIFIED') throw new ConflictException('Chỉ đánh giá được công ty đã xác minh');
         if (await m.existsBy(CompanyReview, { companyId, candidateId })) throw this.duplicate();
         const r = await m.save(
-          m.create(CompanyReview, { ...dto, isAnonymous: dto.isAnonymous ?? false, companyId, candidateId, createdBy: candidateId }),
+          m.create(CompanyReview, {
+            rating: dto.rating,
+            title: dto.title,
+            pros: dto.pros,
+            cons: dto.cons,
+            isAnonymous: dto.isAnonymous ?? false,
+            companyId,
+            candidateId,
+            createdBy: candidateId,
+          }),
         );
         await this.recalc(m, companyId);
         return r;
