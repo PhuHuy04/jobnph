@@ -40,8 +40,8 @@ Vì sao xóa mềm? Hồ sơ ứng tuyển đang trỏ tới một tin; nếu x�
 
 `unaccent()` gốc là hàm *STABLE*, PostgreSQL không cho dùng trong index. Migration đầu tiên tạo `immutable_unaccent()` bọc lại thành *IMMUTABLE* để dùng được trong index và cột sinh tự động.
 
-## 5. Index (bổ sung ở Task 8 — tìm kiếm)
-*(Phần so sánh `EXPLAIN ANALYZE` trước/sau index sẽ viết khi làm bảng `jobs`.)*
+## 5. Index
+Xem số đo thật trước/sau khi có index (200.000 tin) ở `05-tin-tuyen-dung-va-tim-kiem.md` mục 4.
 
 ## 6. Dữ liệu địa giới
 `apps/api/src/database/data/provinces_wards.sql` trích nguyên từ file `topcv.sql` của thầy: 34 tỉnh/thành và 3.321 phường/xã sau sáp nhập 2025. API:

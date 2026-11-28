@@ -23,8 +23,8 @@
 | 5 | Hồ sơ ứng viên, lưu file | ✅ | unit 6/6 · e2e 10/10 |
 | 6 | CV upload | ✅ | e2e 9/9 |
 | 7 | Công ty, duyệt công ty | ✅ | e2e 13/13 |
-| 8 | Tin tuyển dụng, tìm kiếm, cron hết hạn | ⏭️ | |
-| 9 | Ứng tuyển, transaction, thông báo | ⬜ | |
+| 8 | Tin tuyển dụng, tìm kiếm, cron hết hạn | ✅ | unit 13/13 · e2e 32/32 |
+| 9 | Ứng tuyển, transaction, thông báo | ⏭️ | |
 | 10 | Lưu việc làm, quản trị người dùng | ⬜ | |
 | 11 | Seed dữ liệu demo, README | ⬜ | |
 | 12 | CI, rà soát cuối KH1 | ⬜ | |
@@ -39,12 +39,13 @@
 - **Task 5** — Bảng `candidate_profiles` (tạo trong cùng transaction khi đăng ký ứng viên), `GET/PATCH /candidates/me` (kiểm tra SĐT, phường thuộc tỉnh, đồng bộ họ tên sang `users`), upload avatar; `StorageService` lưu file theo uuid, kiểm tra magic bytes, chặn path traversal; ảnh public tại `/uploads/avatar|logo|cover`, CV không public.
 - **Task 6** — Bảng `cvs` (partial unique index: tối đa 1 CV mặc định), `POST/GET/PATCH/DELETE /cvs`, `POST /cvs/:id/default`, `GET /cvs/:id/file` (stream PDF inline, giữ tên tiếng Việt); tối đa 10 CV; CV đầu tiên tự là mặc định, xóa CV mặc định → CV mới nhất lên thay; khóa advisory lock theo ứng viên chống race; CV của người khác → 404.
 - **Task 7** — Bảng `companies`, `company_addresses`, `company_members`; NTD (đã xác minh email) tạo công ty → OWNER, sửa hồ sơ (REJECTED/đổi tên-MST khi VERIFIED → về PENDING), logo/ảnh bìa, thay 1–10 địa chỉ; trang công khai chỉ hiện công ty VERIFIED (không lộ MST), tìm theo tên không dấu + lọc tỉnh; admin duyệt/từ chối (khóa dòng chống duyệt trùng, gửi mail cho chủ công ty); mô tả HTML được lọc chống XSS.
+- **Task 8** — Bảng `jobs` (cột `search_vector` sinh tự động, CHECK lương, 8 index), `job_locations`, `job_skills`; máy trạng thái tin + unit test; NTD tạo/sửa/gửi duyệt/đóng/nhân bản/xóa nháp; admin duyệt/từ chối (khóa dòng, gửi mail); tìm kiếm không dấu (full-text + trigram) với 8 bộ lọc và 3 kiểu sắp xếp; chi tiết tin + đếm lượt xem chống F5; tin liên quan; cron hết hạn theo giờ VN; số đo `EXPLAIN ANALYZE` thật trên 200k tin trong tài liệu học.
 
 ## 🔄 Đang làm
 - (chưa có)
 
 ## ⏭️ Tiếp theo
-- **Task 8** — Tin tuyển dụng: vòng đời DRAFT→PENDING→PUBLISHED→CLOSED/EXPIRED, admin duyệt tin, tìm kiếm không dấu (tsvector + trigram), bộ lọc, đếm lượt xem, cron hết hạn.
+- **Task 9** — Ứng tuyển: vòng đời hồ sơ, chụp lại CV khi nộp, transaction đổi trạng thái + lịch sử + thông báo, chống nộp trùng khi 2 request cùng lúc.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
@@ -53,3 +54,4 @@
 - Dữ liệu tỉnh/phường đặt ở `apps/api/src/database/data/` (thay vì `infra/sql/`) để được đóng gói cùng bản build. Migration viết tay, không dùng `migration:generate` — để đọc là hiểu schema.
 - Không dùng Passport: guard JWT tự viết ~40 dòng, dễ đọc và giải thích hơn. Chặn sai mật khẩu bằng bộ đếm riêng (chỉ đếm lần sai) thay vì ThrottlerGuard. `/auth/refresh` trả thêm `user` để FE khỏi gọi `/me` sau khi F5.
 - Giới hạn kích thước 2 tầng: Multer chặn cứng 10 MB, service kiểm tra 2 MB/5 MB để trả thông báo tiếng Việt (400 thay vì 413).
+- node-pg mặc định đổi cột `date` thành Date theo giờ máy chủ → cấu hình giữ nguyên chuỗi 'YYYY-MM-DD' (`src/config/pg-types.ts`).

@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import './pg-types.js';
 import { DataSource } from 'typeorm';
 import { migrations } from '../database/migrations/index.js';
 

@@ -11,6 +11,7 @@ import { CategoriesModule } from './modules/categories/categories.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
 import { CvsModule } from './modules/cvs/cvs.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { JobsModule } from './modules/jobs/jobs.module.js';
 import { LocationsModule } from './modules/locations/locations.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { SkillsModule } from './modules/skills/skills.module.js';
@@ -39,6 +40,7 @@ import { UsersModule } from './modules/users/users.module.js';
     CategoriesModule,
     CvsModule,
     CompaniesModule,
+    JobsModule,
     SkillsModule,
     AdminModule,
   ],

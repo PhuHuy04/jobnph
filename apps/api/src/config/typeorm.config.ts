@@ -1,3 +1,4 @@
+import './pg-types.js';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { migrations } from '../database/migrations/index.js';
 
