@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { CompanyMemberRole, CompanyVerifyStatus } from '../../common/enums.js';
 import { tableExists } from '../../common/utils/db.js';
 import { pageOffset, paginate } from '../../common/utils/paginate.js';
@@ -127,8 +127,30 @@ export class CompaniesService {
   async publicDetail(slug: string) {
     const c = await this.repo.findOneBy({ slug, verifyStatus: CompanyVerifyStatus.VERIFIED });
     if (!c) throw new NotFoundException('Không tìm thấy công ty');
-    const [counts, addresses] = await Promise.all([this.openJobCounts([c.id]), this.addressViews(c.id)]);
-    return { ...this.publicView(c), description: c.description, addresses, openJobCount: counts.get(c.id) ?? 0 };
+    const [counts, addresses, followerCount] = await Promise.all([
+      this.openJobCounts([c.id]),
+      this.addressViews(c.id),
+      this.followerCount(c.id),
+    ]);
+    return { ...this.publicView(c), description: c.description, addresses, openJobCount: counts.get(c.id) ?? 0, followerCount };
+  }
+
+  /** Thẻ công ty (giống item danh sách công khai) cho các id — dùng ở "Công ty theo dõi". */
+  async cardsByIds(ids: number[]) {
+    const map = new Map<number, ReturnType<CompaniesService['publicView']> & { provinces: string[]; openJobCount: number }>();
+    if (!ids.length) return map;
+    const rows = await this.repo.findBy({ id: In(ids) });
+    const counts = await this.openJobCounts(ids);
+    for (const c of rows) {
+      map.set(c.id, { ...this.publicView(c), provinces: await this.provinceNames(c.id), openJobCount: counts.get(c.id) ?? 0 });
+    }
+    return map;
+  }
+
+  private async followerCount(companyId: number): Promise<number> {
+    if (!(await tableExists(this.ds, 'company_follows'))) return 0;
+    const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM company_follows WHERE company_id = $1`, [companyId]);
+    return n;
   }
 
   // ---------- Admin ----------

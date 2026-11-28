@@ -6,6 +6,8 @@ import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmOptions } from './config/typeorm.config.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { ApplicationsModule } from './modules/applications/applications.module.js';
+import { FollowsModule } from './modules/follows/follows.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { InterviewsModule } from './modules/interviews/interviews.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -50,6 +52,8 @@ import { UsersModule } from './modules/users/users.module.js';
     NotificationsModule,
     ApplicationsModule,
     InterviewsModule,
+    ReviewsModule,
+    FollowsModule,
     SavedJobsModule,
     SkillsModule,
     AdminModule,
