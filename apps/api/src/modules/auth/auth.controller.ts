@@ -94,8 +94,8 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(204)
-  forgot(@Body() dto: ForgotPasswordDto) {
-    return this.auth.forgotPassword(dto.email);
+  forgot(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
+    return this.auth.forgotPassword(dto.email, req.ip);
   }
 
   @Public()

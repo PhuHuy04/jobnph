@@ -7,7 +7,7 @@
 
 | Kế hoạch | Nội dung | Trạng thái |
 |---|---|---|
-| KH1 | Backend lõi (Lớp 1) | ✅ Xong (28/11) — 196 test, coverage 96% |
+| KH1 | Backend lõi (Lớp 1) | ✅ Xong (28/11) — 208 test, coverage 96% |
 | KH2 | Frontend lõi (Lớp 1) | ⏭️ Tiếp theo |
 | KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ⬜ |
 | KH4 | Docker prod, CI/CD, deploy Oracle + HTTPS | ⬜ |
@@ -45,6 +45,12 @@
 - **Task 11** — `npm run seed:demo` (tự chạy migration còn thiếu, chạy lại không nhân đôi nhờ cờ `created_by = 0`): 20 ngành + 46 ngành con, 60 kỹ năng, tài khoản demo 3 vai trò (mật khẩu `Demo@123`), 200 công ty (190/7/3 theo trạng thái), 3.000 tin, 5.000 ứng viên có hồ sơ + CV PDF mẫu, 12.021 hồ sơ ứng tuyển có lịch sử hợp lệ theo máy trạng thái, việc đã lưu và thông báo cho tài khoản demo; `seed:big` (quy mô như file thầy, chạy theo lô); `seed:admin` cho production; README hướng dẫn chạy dự án.
 - **Task 12** — Ngưỡng coverage 80% dòng cho service + máy trạng thái (hiện 96,3% dòng / 80,1% nhánh); GitHub Actions `api-ci.yml` (PostgreSQL 17, lint, kiểu, unit, e2e + coverage, build; đã kiểm bằng actionlint); chạy thử bản build production với dữ liệu demo: health, Swagger, tìm "ke toan", đăng nhập NTD đều OK; tài liệu học `13-test.md`.
 
+- **Rà soát cuối KH1** — reviewer độc lập đọc toàn bộ code: 0 lỗi nghiêm trọng, 4 lỗi nên sửa → đã sửa hết, mỗi lỗi có test tái hiện (11 test mới trong `hardening.e2e-spec.ts`):
+  1. Số quá lớn (vd `?salaryMin=99999999999`) gây lỗi 500 → giờ trả 400.
+  2. 2 request làm mới token cùng lúc tạo ra 2 phiên song song → giờ "giành" token bằng 1 câu UPDATE nguyên tử; dùng lại token cũ → thu hồi mọi phiên của user (đúng thiết kế).
+  3. Một số thông báo lỗi còn tiếng Anh → mọi thông báo đều tiếng Việt.
+  4. Quên mật khẩu không giới hạn → tối đa 3 mail/15 phút/email, 10/15 phút/IP; gửi lại mail xác minh tối đa 5 lần/giờ.
+
 ## 🔄 Đang làm
 - (chưa có)
 
@@ -62,3 +68,13 @@
 - Khi NTD mở hồ sơ (VIEWED) ứng viên cũng được báo "NTD đã xem hồ sơ" — giống TopCV.
 - Thêm cột `users.locked_reason` để lưu lý do khóa tài khoản.
 - Dữ liệu seed dùng chung 10 file CV mẫu (tạo bằng code, không cần thư viện PDF) thay vì 1 file cho mỗi CV — nhanh và gọn ổ đĩa.
+
+## 🗂️ Việc nhỏ để sau (reviewer gợi ý, chưa ảnh hưởng người dùng)
+- Kiểm tra lại tin còn nhận hồ sơ bên trong transaction ứng tuyển (khóa dòng tin) — tránh trường hợp tin vừa đóng đúng lúc có người nộp.
+- Dọn bộ đếm đăng nhập sai trong bộ nhớ định kỳ.
+- `trust proxy` bật theo biến môi trường (khi chạy không có Nginx phía trước).
+- Mô tả công việc toàn thẻ bị lọc có thể thành rỗng → kiểm tra độ dài sau khi lọc.
+- Thoát ký tự `%` `_` trong từ khóa tìm kiếm.
+- Lưu việc / cờ `isOpen`: thêm điều kiện công ty chưa bị xóa.
+- `getOrCreate` hồ sơ ứng viên dùng `INSERT … ON CONFLICT DO NOTHING`.
+- Biến `JWT_REFRESH_SECRET` hiện không dùng (refresh token là chuỗi ngẫu nhiên) → bỏ hoặc ghi chú.

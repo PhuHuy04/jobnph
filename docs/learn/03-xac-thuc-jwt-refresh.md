@@ -38,9 +38,20 @@ sequenceDiagram
 ## 3. Xoay vòng + phát hiện dùng lại (rotation & reuse detection)
 Mỗi lần refresh, token cũ bị **thu hồi** và token mới được phát. Mọi token sinh ra từ cùng một lần đăng nhập có chung `family_id`.
 
-Nếu một token **đã bị thu hồi** lại được gửi lên → nghĩa là có **2 người** đang giữ cùng một token (chủ thật và kẻ trộm). Hệ thống không biết ai là ai nên **thu hồi cả family** → cả hai phải đăng nhập lại; kẻ trộm mất quyền truy cập.
+Nếu một token **đã bị thu hồi từ lâu** lại được gửi lên → nghĩa là có **2 người** đang giữ cùng một token (chủ thật và kẻ trộm). Hệ thống không biết ai là ai nên **thu hồi mọi token của user** → phải đăng nhập lại ở mọi thiết bị; kẻ trộm mất quyền truy cập.
 
-Xem `TokenService.rotate()` và test `token.service.spec.ts` › "dùng lại token đã xoay".
+### Hai request làm mới cùng lúc (race condition)
+Bản đầu tiên đọc token → kiểm tra → phát token mới → rồi mới đánh dấu token cũ. Reviewer phát hiện: 2 request gửi **cùng lúc** đều qua bước kiểm tra → ra 2 token sống song song, không ai phát hiện. Cách sửa: "giành" token bằng **một câu UPDATE có điều kiện**:
+
+```sql
+UPDATE refresh_tokens SET revoked_at = now()
+WHERE token_hash = $1 AND revoked_at IS NULL     -- chỉ 1 request cập nhật được
+```
+PostgreSQL khóa dòng khi UPDATE nên chỉ một request thấy `affected = 1`. Request kia:
+- nếu token vừa bị xoay **dưới 20 giây** → coi là gửi trùng (người dùng mở nhiều tab) → chỉ trả 401 cho request đó, phiên vẫn còn;
+- nếu đã lâu hơn → dùng lại thật sự → thu hồi mọi token.
+
+Xem `TokenService.rotate()`, test `token.service.spec.ts` và `hardening.e2e-spec.ts` › "Refresh token đồng thời".
 
 ## 4. Guard kiểm tra user **mỗi request**
 JWT tự chứng minh được nên có thể không cần hỏi DB. Nhưng JobNPH vẫn tải user từ DB ở mỗi request (`JwtAuthGuard.resolve`) vì: admin **khóa** tài khoản thì người đó phải bị chặn **ngay**, không đợi 15 phút. Đổi lại tốn 1 query theo khóa chính (rất nhanh).

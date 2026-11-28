@@ -1,5 +1,6 @@
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import {
+  ConcurrentRefreshError,
   InvalidRefreshTokenError,
   ReuseDetectedError,
   TokenService,
@@ -21,11 +22,21 @@ class FakeRepo {
   async findOne({ where }: { where: Partial<RefreshToken> }) {
     return this.rows.find((r) => r.tokenHash === where.tokenHash) ?? null;
   }
-  async update(where: Partial<RefreshToken>, patch: Partial<RefreshToken>) {
+  /** Giống UPDATE của DB: hỗ trợ điều kiện IsNull(), trả về số dòng bị ảnh hưởng. */
+  async update(where: Partial<Record<keyof RefreshToken, unknown>>, patch: Partial<RefreshToken>) {
+    let affected = 0;
     for (const r of this.rows) {
-      const match = Object.entries(where).every(([k, v]) => (r as never)[k] === v);
-      if (match) Object.assign(r, patch);
+      const match = Object.entries(where).every(([k, v]) => {
+        const cur = (r as unknown as Record<string, unknown>)[k];
+        if (v && typeof v === 'object' && (v as { _type?: string })._type === 'isNull') return cur == null;
+        return cur === v;
+      });
+      if (match) {
+        Object.assign(r, patch);
+        affected += 1;
+      }
     }
+    return { affected };
   }
 }
 
@@ -54,12 +65,23 @@ describe('TokenService', () => {
     expect(repo.rows[1].familyId).toBe(repo.rows[0].familyId);
   });
 
-  it('dùng lại token đã xoay → ReuseDetectedError và thu hồi cả family', async () => {
+  it('gửi lại token vừa xoay (< 20 giây, do đồng thời) → ConcurrentRefreshError, phiên vẫn còn', async () => {
     const first = await service.issue(7, meta);
     const second = await service.rotate(first.token, meta);
+    await expect(service.rotate(first.token, meta)).rejects.toBeInstanceOf(ConcurrentRefreshError);
+    await expect(service.rotate(second.token, meta)).resolves.toMatchObject({ userId: 7 });
+  });
+
+  it('dùng lại token đã xoay từ lâu → ReuseDetectedError và thu hồi MỌI token của user', async () => {
+    const first = await service.issue(7, meta);
+    const otherDevice = await service.issue(7, meta); // phiên đăng nhập khác
+    const second = await service.rotate(first.token, meta);
+    repo.rows[0].revokedAt = new Date(Date.now() - 5 * 60_000);
     await expect(service.rotate(first.token, meta)).rejects.toBeInstanceOf(ReuseDetectedError);
-    await expect(service.rotate(second.token, meta)).rejects.toBeInstanceOf(ReuseDetectedError);
+    // mọi token của user đều đã bị thu hồi → không token nào làm mới được nữa
     expect(repo.rows.every((r) => r.revokedAt)).toBe(true);
+    await expect(service.rotate(second.token, meta)).rejects.toBeInstanceOf(Error);
+    await expect(service.rotate(otherDevice.token, meta)).rejects.toBeInstanceOf(Error);
   });
 
   it('token hết hạn → InvalidRefreshTokenError', async () => {

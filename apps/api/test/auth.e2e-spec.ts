@@ -110,6 +110,8 @@ describe('Xác thực & phân quyền (e2e)', () => {
       const a = await registerAndLogin(app, UserRole.CANDIDATE);
       const r1 = await http().post('/api/v1/auth/refresh').set('Cookie', a.refreshCookie);
       const newCookie = refreshCookieOf(r1);
+      // vượt cửa sổ 20 giây dành cho refresh đồng thời (nhiều tab) → đây là dùng lại thật sự
+      await ds.query(`UPDATE refresh_tokens SET revoked_at = now() - interval '5 minutes' WHERE revoked_at IS NOT NULL`);
       const reuse = await http().post('/api/v1/auth/refresh').set('Cookie', a.refreshCookie);
       expect(reuse.status).toBe(401);
       const after = await http().post('/api/v1/auth/refresh').set('Cookie', newCookie);

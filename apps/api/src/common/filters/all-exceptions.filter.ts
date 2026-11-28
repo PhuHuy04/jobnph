@@ -9,6 +9,10 @@ import {
 import type { Response } from 'express';
 import { QueryFailedError } from 'typeorm';
 
+import { hasNonAscii } from '../utils/text.js';
+
+export const isAscii = (s: string) => !hasNonAscii(s);
+
 type ErrorBody = { statusCode: number; error: string; message: string; details?: unknown };
 
 const DEFAULT_MESSAGES: Record<number, string> = {
@@ -18,6 +22,7 @@ const DEFAULT_MESSAGES: Record<number, string> = {
   404: 'Không tìm thấy',
   409: 'Xung đột dữ liệu',
   413: 'Dữ liệu gửi lên quá lớn',
+  500: 'Lỗi hệ thống',
   429: 'Bạn thao tác quá nhanh, vui lòng thử lại sau',
 };
 
@@ -49,7 +54,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const r = raw as { message?: string | string[]; details?: unknown };
       if (Array.isArray(r.message)) {
         // Lỗi validation từ ValidationPipe: gom vào details
-        return { statusCode: status, error, message: r.message[0], details: r.message };
+        const list = r.message.map((m) => this.vi(status, m));
+        return { statusCode: status, error, message: list[0], details: list };
       }
       return {
         statusCode: status,
@@ -66,15 +72,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return { statusCode: 400, error: 'BAD_REQUEST', message: 'Dữ liệu liên kết không hợp lệ' };
       if (code === '23514')
         return { statusCode: 400, error: 'BAD_REQUEST', message: 'Dữ liệu vi phạm ràng buộc' };
+      // 22003: số vượt giới hạn kiểu int · 22P02: sai định dạng · 22007/22008: ngày giờ không hợp lệ
+      if (code && ['22003', '22P02', '22007', '22008'].includes(code))
+        return { statusCode: 400, error: 'BAD_REQUEST', message: 'Dữ liệu không hợp lệ' };
     }
     return { statusCode: 500, error: 'INTERNAL_SERVER_ERROR', message: 'Lỗi hệ thống' };
   }
 
-  /** Thay các thông báo mặc định tiếng Anh của Nest (vd "Not Found") bằng tiếng Việt. */
+  /**
+   * Thông báo của JobNPH luôn có dấu tiếng Việt. Thông báo chỉ gồm ký tự ASCII là câu tiếng Anh
+   * mặc định của Nest/Express (vd "Not Found", "Validation failed…") → thay bằng câu tiếng Việt.
+   */
   private vi(status: number, msg?: string): string {
-    if (!msg || /^[A-Z][a-zA-Z ]+$/.test(msg) || msg.startsWith('Cannot ')) {
-      return DEFAULT_MESSAGES[status] ?? msg ?? 'Lỗi';
-    }
+    if (!msg || isAscii(msg)) return DEFAULT_MESSAGES[status] ?? 'Đã có lỗi xảy ra';
     return msg;
   }
 }

@@ -20,7 +20,8 @@ import { UsersService } from '../users/users.service.js';
 import { RegisterDto } from './dto/auth.dto.js';
 import { EmailToken } from './entities/email-token.entity.js';
 import { LoginAttemptsService } from './login-attempts.service.js';
-import { InvalidRefreshTokenError, ReuseDetectedError, TokenService } from './token.service.js';
+import { ConcurrentRefreshError, InvalidRefreshTokenError, ReuseDetectedError, TokenService } from './token.service.js';
+import { RateLimiter } from '../../common/utils/rate-limiter.js';
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 30 * 60 * 1000;
@@ -38,6 +39,11 @@ export type AfterRegisterHook = (
 @Injectable()
 export class AuthService {
   private readonly lastResend = new Map<number, number>();
+  /** Chống "dội bom" email: tối đa 3 mail đặt lại mật khẩu / 15 phút / email, 10 / 15 phút / IP. */
+  private readonly forgotByEmail = new RateLimiter(3, 15 * 60_000, 'Bạn đã yêu cầu quá nhiều lần, vui lòng thử lại sau 15 phút');
+  private readonly forgotByIp = new RateLimiter(10, 15 * 60_000, 'Bạn đã yêu cầu quá nhiều lần, vui lòng thử lại sau 15 phút');
+  /** Gửi lại mail xác minh: ngoài giới hạn 1 lần/phút, tối đa 5 lần/giờ. */
+  private readonly resendHourly = new RateLimiter(5, 60 * 60_000, 'Bạn đã gửi lại quá nhiều lần, vui lòng thử lại sau 1 giờ');
   private readonly afterRegisterHooks: AfterRegisterHook[] = [];
 
   constructor(
@@ -124,7 +130,7 @@ export class AuthService {
         user: this.toPublic(user),
       };
     } catch (e) {
-      if (e instanceof InvalidRefreshTokenError || e instanceof ReuseDetectedError) {
+      if (e instanceof InvalidRefreshTokenError || e instanceof ReuseDetectedError || e instanceof ConcurrentRefreshError) {
         throw new UnauthorizedException('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại');
       }
       throw e;
@@ -155,12 +161,16 @@ export class AuthService {
     const user = await this.users.findById(userId);
     if (!user) throw new UnauthorizedException('Tài khoản không khả dụng');
     if (user.emailVerifiedAt) throw new BadRequestException('Email đã được xác minh');
+    this.resendHourly.consume(String(userId));
     this.lastResend.set(userId, Date.now());
     await this.sendVerification(user);
   }
 
   /** Luôn "thành công" kể cả email không tồn tại → không lộ email nào đã đăng ký. */
-  async forgotPassword(email: string) {
+  async forgotPassword(email: string, ip = 'unknown') {
+    // Giới hạn áp dụng cả với email không tồn tại → kết quả giống hệt nhau, không lộ email nào đã đăng ký
+    this.forgotByIp.consume(ip);
+    this.forgotByEmail.consume(email.toLowerCase());
     const user = await this.users.findByEmail(email);
     if (!user || user.status !== UserStatus.ACTIVE) return;
     const token = await this.createEmailToken(user.id, EmailTokenType.RESET, RESET_TTL_MS);

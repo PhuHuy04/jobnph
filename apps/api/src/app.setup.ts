@@ -1,13 +1,32 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { BadRequestException, INestApplication, ValidationPipe } from '@nestjs/common';
+import type { ValidationError } from 'class-validator';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import express from 'express';
+import { hasNonAscii } from './common/utils/text.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { PUBLIC_FOLDERS, StorageService } from './modules/storage/storage.service.js';
 
 export const API_PREFIX = 'api/v1';
+
+/**
+ * Gom lỗi validation thành danh sách câu tiếng Việt. Ràng buộc nào chưa có message riêng
+ * (câu mặc định tiếng Anh của class-validator) → "Trường "x" không hợp lệ".
+ */
+export function viValidationMessages(errors: ValidationError[], parent = ''): string[] {
+  return errors.flatMap((e) => {
+    const field = parent ? `${parent}.${e.property}` : e.property;
+    const own = Object.entries(e.constraints ?? {}).map(([key, msg]) => {
+      if (hasNonAscii(msg)) return msg;
+      if (key === 'whitelistValidation') return `Trường "${field}" không được phép gửi lên`;
+      if (key === 'isNotEmpty' || key === 'isDefined') return `Vui lòng nhập "${field}"`;
+      return `Trường "${field}" không hợp lệ`;
+    });
+    return [...own, ...viValidationMessages(e.children ?? [], field)];
+  });
+}
 
 /** Cấu hình dùng chung cho cả main.ts và test — để test chạy y hệt production. */
 export function configureApp(app: INestApplication): INestApplication {
@@ -19,7 +38,12 @@ export function configureApp(app: INestApplication): INestApplication {
   app.use(cookieParser());
   app.enableCors({ origin: config.get<string>('APP_URL'), credentials: true });
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      exceptionFactory: (errors) => new BadRequestException(viValidationMessages(errors)),
+    }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
 

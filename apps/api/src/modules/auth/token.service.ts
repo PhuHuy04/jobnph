@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { LessThan, Repository } from 'typeorm';
+import { IsNull, LessThan, Repository } from 'typeorm';
 import { randomToken, sha256 } from '../../common/utils/hash.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 
@@ -13,6 +13,11 @@ export const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 ngày
 export class InvalidRefreshTokenError extends Error {}
 /** Token đã bị xoay mà vẫn có người dùng lại → dấu hiệu bị đánh cắp. */
 export class ReuseDetectedError extends Error {}
+/** 2 request làm mới gần như cùng lúc (vd mở nhiều tab): request đến sau chỉ bị từ chối, không coi là bị trộm. */
+export class ConcurrentRefreshError extends Error {}
+
+/** Token vừa bị xoay trong khoảng này mà bị gửi lại → coi là gửi trùng do đồng thời. */
+export const CONCURRENT_GRACE_MS = 20_000;
 
 type Meta = { ip?: string | null; userAgent?: string | null };
 
@@ -37,22 +42,28 @@ export class TokenService {
   }
 
   /**
-   * Xoay vòng: token cũ bị thu hồi, phát token mới cùng family.
-   * Token cũ đã bị thu hồi mà vẫn được gửi lên → thu hồi TOÀN BỘ family.
+   * Xoay vòng: "giành" token cũ bằng MỘT câu UPDATE có điều kiện `revoked_at IS NULL`.
+   * PostgreSQL khóa dòng khi UPDATE → 2 request cùng lúc thì chỉ 1 request cập nhật được (affected = 1).
+   * - Giành được: phát token mới cùng family.
+   * - Không giành được vì token vừa bị xoay < 20 giây: request trùng do đồng thời → chỉ từ chối.
+   * - Không giành được vì token đã bị xoay từ lâu: có người dùng lại token cũ → thu hồi MỌI token của user.
    */
   async rotate(token: string, meta: Meta): Promise<{ token: string; userId: number }> {
-    const current = await this.repo.findOne({ where: { tokenHash: sha256(token) } });
+    const tokenHash = sha256(token);
+    const claimed = await this.repo.update({ tokenHash, revokedAt: IsNull() }, { revokedAt: new Date() });
+    const current = await this.repo.findOne({ where: { tokenHash } });
     if (!current) throw new InvalidRefreshTokenError();
-    if (current.revokedAt) {
-      await this.revokeFamily(current.familyId);
+
+    if (!claimed.affected) {
+      const sinceRevoked = Date.now() - (current.revokedAt?.getTime() ?? 0);
+      if (sinceRevoked < CONCURRENT_GRACE_MS) throw new ConcurrentRefreshError();
+      await this.revokeAllForUser(current.userId);
       throw new ReuseDetectedError();
     }
     if (current.expiresAt.getTime() <= Date.now()) throw new InvalidRefreshTokenError();
 
     const next = await this.issue(current.userId, meta, current.familyId);
-    current.revokedAt = new Date();
-    current.replacedById = next.row.id;
-    await this.repo.save(current);
+    await this.repo.update({ id: current.id }, { replacedById: next.row.id });
     return { token: next.token, userId: current.userId };
   }
 
