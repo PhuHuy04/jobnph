@@ -1,0 +1,3 @@
+# ShellCheck: tìm file được "source" theo thư mục của chính script.
+source-path=SCRIPTDIR
+external-sources=true
