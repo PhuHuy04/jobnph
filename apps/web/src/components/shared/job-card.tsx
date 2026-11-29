@@ -10,12 +10,12 @@ import { SaveJobButton } from './save-job-button';
 export function JobCard({ job }: { job: JobCardData }) {
   const titleId = `job-${job.id}-title`;
   return (
-    <article aria-labelledby={titleId} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-4 transition-shadow hover:border-brand-200 hover:shadow-md">
-      <Link to={`/cong-ty/${job.company.slug}`} tabIndex={-1}>
-        <CompanyLogo name={job.company.name} url={job.company.logoUrl} />
+    <article aria-labelledby={titleId} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3 transition-shadow sm:gap-4 sm:p-4 hover:border-brand-200 hover:shadow-md">
+      <Link to={`/cong-ty/${job.company.slug}`} tabIndex={-1} className="shrink-0">
+        <CompanyLogo name={job.company.name} url={job.company.logoUrl} className="size-12 sm:size-14" />
       </Link>
       <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="min-w-0">
             <h3 id={titleId} className="font-semibold text-slate-900">
               <Link to={`/viec-lam/${job.slug}`} className="line-clamp-2 hover:text-brand-700">
@@ -26,9 +26,9 @@ export function JobCard({ job }: { job: JobCardData }) {
               {job.company.name}
             </Link>
           </div>
-          <span className="shrink-0 font-semibold text-accent-600">{formatSalary(job)}</span>
+          <span className="font-semibold text-accent-600 sm:shrink-0">{formatSalary(job)}</span>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs sm:mt-3">
           {job.provinces.slice(0, 2).map((p) => (
             <Badge key={p}>
               <MapPin className="mr-1 size-3" aria-hidden="true" />
@@ -42,7 +42,7 @@ export function JobCard({ job }: { job: JobCardData }) {
               {dueLabel(job.dueDate)}
             </Badge>
           )}
-          <SaveJobButton jobId={job.id} className="ml-auto px-2 py-1.5" />
+          <SaveJobButton jobId={job.id} className="ml-auto p-2" />
         </div>
       </div>
     </article>

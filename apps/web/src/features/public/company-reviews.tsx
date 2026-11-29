@@ -95,7 +95,7 @@ export function CompanyReviews({ company }: Props) {
 
 function Summary({ summary }: { summary: ReviewSummary }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-[160px_1fr] sm:items-center">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
       <div className="text-center">
         <p className="text-4xl font-bold text-slate-900">{summary.avg.toFixed(1)}</p>
         <Stars value={summary.avg} className="justify-center" />

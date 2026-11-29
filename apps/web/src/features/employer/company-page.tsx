@@ -153,7 +153,7 @@ function EditCompany({ company: c }: { company: MyCompany }) {
         {c.verifyStatus === 'VERIFIED' && <p className="w-full text-sm text-slate-600">Công ty đã được xác minh. Đổi tên hoặc mã số thuế sẽ phải duyệt lại.</p>}
       </Card>
 
-      <Card className="grid gap-6 sm:grid-cols-[auto_1fr]">
+      <Card className="grid grid-cols-1 gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
         <ImageUploader label="Logo" url={c.logoUrl} upload={uploadLogo} onDone={refresh} />
         <ImageUploader label="Ảnh bìa" url={c.coverUrl} upload={uploadCover} onDone={refresh} wide />
       </Card>

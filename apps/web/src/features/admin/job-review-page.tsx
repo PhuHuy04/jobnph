@@ -49,7 +49,7 @@ export function AdminJobReviewPage() {
           </div>
         )}
       </Card>
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <Card className="space-y-4">
           <section><h2 className="mb-1 font-semibold">Mô tả công việc</h2><RichText html={j.description} /></section>
           {j.requirement && <section><h2 className="mb-1 font-semibold">Yêu cầu</h2><RichText html={j.requirement} /></section>}
@@ -88,5 +88,5 @@ export function AdminJobReviewPage() {
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="flex gap-2"><dt className="w-24 shrink-0 text-slate-500">{label}</dt><dd className="text-slate-800">{children}</dd></div>;
+  return <div className="flex gap-2"><dt className="w-24 shrink-0 text-slate-500">{label}</dt><dd className="min-w-0 text-slate-800 [overflow-wrap:anywhere]">{children}</dd></div>;
 }

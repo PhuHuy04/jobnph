@@ -96,7 +96,7 @@ function ProfileForm({ profile }: { profile: CandidateProfile }) {
 
   const { errors } = form.formState;
   return (
-    <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
       <Card className="flex flex-col items-center text-center">
         <div className="relative">
           <div className="flex size-28 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-3xl font-bold text-brand-700">
@@ -115,7 +115,7 @@ function ProfileForm({ profile }: { profile: CandidateProfile }) {
       <Card>
         <form noValidate className="space-y-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
           <FormError message={save.isError ? getErrorMessage(save.error) : null} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Họ và tên" required error={errors.fullName?.message}>
               <Input {...form.register('fullName')} />
             </Field>
@@ -156,7 +156,7 @@ function ProfileForm({ profile }: { profile: CandidateProfile }) {
           <Field label="Địa chỉ chi tiết" error={errors.address?.message}>
             <Input placeholder="Số nhà, tên đường" {...form.register('address')} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Số năm kinh nghiệm" error={errors.yearsExp?.message}>
               <Input type="number" min={0} max={50} {...form.register('yearsExp')} />
             </Field>

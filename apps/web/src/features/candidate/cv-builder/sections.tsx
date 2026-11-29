@@ -37,7 +37,7 @@ export function PersonalSection({ form }: { form: F }) {
   return (
     <Card>
       <h2 className="mb-4 font-semibold text-slate-900">Thông tin cá nhân</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Text form={form} name="cv.personal.fullName" label="Họ và tên" required />
         <Text form={form} name="cv.personal.title" label="Chức danh" placeholder="Ví dụ: Kế toán tổng hợp" />
         <Text form={form} name="cv.personal.email" label="Email" required type="email" />
@@ -93,7 +93,7 @@ export function ListSection({ form, name, title, addLabel, max, item }: {
 export function ExperienceFields({ form, base }: { form: F; base: string }) {
   const n = (k: string) => `${base}.${k}` as FieldPath<PageForm>;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Text form={form} name={n('company')} label="Công ty" required />
       <Text form={form} name={n('position')} label="Vị trí" required />
       <Text form={form} name={n('startDate')} label="Từ tháng" type="month" required />
@@ -106,7 +106,7 @@ export function ExperienceFields({ form, base }: { form: F; base: string }) {
 export function EducationFields({ form, base }: { form: F; base: string }) {
   const n = (k: string) => `${base}.${k}` as FieldPath<PageForm>;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Text form={form} name={n('school')} label="Trường" required />
       <Text form={form} name={n('major')} label="Chuyên ngành" required />
       <Text form={form} name={n('startDate')} label="Từ tháng" type="month" required />
@@ -119,7 +119,7 @@ export function EducationFields({ form, base }: { form: F; base: string }) {
 export function SkillFields({ form, base }: { form: F; base: string }) {
   const n = (k: string) => `${base}.${k}` as FieldPath<PageForm>;
   return (
-    <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
       <Text form={form} name={n('name')} label="Kỹ năng" required />
       <Field label="Mức độ" error={errorAt(form, n('level'))}>
         <Select {...form.register(n('level'))}>
@@ -133,7 +133,7 @@ export function SkillFields({ form, base }: { form: F; base: string }) {
 export function ProjectFields({ form, base }: { form: F; base: string }) {
   const n = (k: string) => `${base}.${k}` as FieldPath<PageForm>;
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Text form={form} name={n('name')} label="Tên dự án" required />
       <Text form={form} name={n('role')} label="Vai trò" />
       <Text form={form} name={n('startDate')} label="Từ tháng" type="month" />

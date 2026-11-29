@@ -33,7 +33,7 @@ export function AdminSkillsPage() {
       ) : skills.data.length === 0 ? (
         <EmptyState title="Không có kỹ năng phù hợp" />
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {skills.data.map((s) => (
             <li key={s.id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-2">
               <span className="text-sm font-medium text-slate-800">{s.name}</span>

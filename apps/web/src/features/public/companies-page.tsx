@@ -36,7 +36,7 @@ export function CompaniesPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <PageTitle title="Danh sách công ty" description="Các công ty đã được JobNPH xác minh" />
-      <form role="search" onSubmit={onSubmit} className="mb-6 grid gap-2 sm:grid-cols-[1fr_240px_auto]">
+      <form role="search" onSubmit={onSubmit} className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_240px_auto]">
         <Input type="search" aria-label="Tên công ty" placeholder="Nhập tên công ty…" value={q} onChange={(e) => setQ(e.target.value)} />
         <LocationSelect withWard={false} provinceId={params.provinceId} idPrefix="company" onChange={(v) => update({ provinceId: v.provinceId })} />
         <Button type="submit"><Search className="size-4" /> Tìm</Button>
@@ -49,7 +49,7 @@ export function CompaniesPage() {
         <EmptyState title="Không tìm thấy công ty phù hợp" />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {query.data.items.map((c) => <CompanyCard key={c.id} company={c} />)}
           </div>
           <Pagination className="mt-6" page={params.page} totalPages={query.data.meta.totalPages} onChange={(page) => update({ page })} />
