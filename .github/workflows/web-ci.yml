@@ -49,6 +49,8 @@ jobs:
   e2e:
     needs: unit
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # để ghi bình luận lỗi lên commit
     timeout-minutes: 25
 
     services:
@@ -114,7 +116,21 @@ jobs:
 
       - name: E2E Playwright (DB riêng jobnph_e2e + email giả + API + web build thật)
         working-directory: apps/web
-        run: npm run e2e
+        run: |
+          set -o pipefail
+          npm run e2e 2>&1 | tee /tmp/e2e.log
+
+      # Log Actions chỉ xem được khi đăng nhập → khi E2E đỏ, ghi phần cuối log thành bình luận trên commit.
+      - name: Báo lỗi E2E lên commit
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          [ -f /tmp/e2e.log ] || exit 0
+          { echo '### Web CI — E2E lỗi'; echo; echo '```'; grep -E '✘|✓|Error|expect|Expected|Received|passed|failed|flaky|›' /tmp/e2e.log | tail -n 80; echo '```'; } > /tmp/comment.md
+          gh api "repos/${{ github.repository }}/commits/$SHA/comments" -F body=@/tmp/comment.md --jq .html_url
 
       - name: Lưu báo cáo Playwright khi lỗi
         if: failure()

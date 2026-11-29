@@ -41,6 +41,8 @@ jobs:
 
   web-tests:
     if: github.event_name != 'pull_request'
+    permissions:
+      contents: write   # job e2e của web-ci ghi bình luận lỗi lên commit
     uses: ./.github/workflows/web-ci.yml
 
   # ---------- 2. Build image ARM64 trên runner ARM thật (không giả lập QEMU) ----------
