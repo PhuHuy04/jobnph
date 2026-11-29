@@ -124,12 +124,21 @@ jobs:
       - name: Báo lỗi E2E lên commit
         if: failure()
         continue-on-error: true
+        working-directory: apps/web
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           [ -f /tmp/e2e.log ] || exit 0
-          { echo '### Web CI — E2E lỗi'; echo; echo '```'; grep -E '✘|✓|Error|expect|Expected|Received|passed|failed|flaky|›' /tmp/e2e.log | tail -n 80; echo '```'; } > /tmp/comment.md
+          {
+            echo '### Web CI — E2E lỗi'; echo; echo '```'
+            grep -E '✘|✓|Error|expect|Expected|Received|passed|failed|flaky|›' /tmp/e2e.log | tail -n 80
+            echo '```'
+            # Ảnh chụp cấu trúc trang lúc lỗi (Playwright error-context.md): thấy hộp thoại, thông báo lỗi…
+            for f in $(ls test-results/*/error-context.md 2>/dev/null | head -2); do
+              printf '\n<details><summary>%s</summary>\n\n```\n' "$f"; head -c 6000 "$f"; printf '\n```\n</details>\n'
+            done
+          } > /tmp/comment.md
           gh api "repos/${{ github.repository }}/commits/$SHA/comments" -F body=@/tmp/comment.md --jq .html_url
 
       - name: Lưu báo cáo Playwright khi lỗi
