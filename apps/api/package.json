@@ -26,6 +26,7 @@
     "seed:demo": "tsx src/database/seeds/run-seed.ts demo",
     "seed:big": "tsx src/database/seeds/run-seed.ts big",
     "seed:admin": "tsx src/database/seeds/run-seed.ts admin",
+    "seed:demo:prod": "node dist/database/seeds/run-seed.js demo",
     "seed:admin:prod": "node dist/database/seeds/run-seed.js admin"
   },
   "dependencies": {

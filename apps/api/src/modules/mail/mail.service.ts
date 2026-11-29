@@ -4,6 +4,10 @@ import nodemailer, { type Transporter } from 'nodemailer';
 
 export type MailInput = { to: string; subject: string; html: string };
 
+/** Đuôi tên miền không có thật (dữ liệu demo / test) — gửi tới đó chỉ làm Gmail bị trả thư hàng loạt. */
+const FAKE_DOMAIN = /\.(local|test)$/i;
+export const isFakeRecipient = (to: string) => FAKE_DOMAIN.test(to.trim());
+
 /**
  * Gửi email qua SMTP (dev: Mailpit, prod: Gmail + App Password).
  * Khi NODE_ENV=test: không gửi thật, chỉ ghi vào `outbox` để test kiểm tra.
@@ -14,9 +18,12 @@ export class MailService {
   readonly outbox: MailInput[] = [];
   private readonly transporter: Transporter | null;
   private readonly from: string;
+  /** Chỉ production mới chặn địa chỉ demo; dev/E2E dùng SMTP giả nên vẫn cần nhận mail của uv1@jobnph.local... */
+  private readonly skipFake: boolean;
 
   constructor(config: ConfigService) {
     this.from = config.get('MAIL_FROM', 'JobNPH <no-reply@jobnph.local>');
+    this.skipFake = config.get('NODE_ENV') === 'production';
     if (config.get('NODE_ENV') === 'test') {
       this.transporter = null;
     } else {
@@ -35,6 +42,11 @@ export class MailService {
   async send(input: MailInput): Promise<void> {
     if (!this.transporter) {
       this.outbox.push(input);
+      return;
+    }
+    if (this.skipFake && isFakeRecipient(input.to)) {
+      this.outbox.push(input);
+      this.logger.log(`Bỏ qua mail tới địa chỉ demo ${input.to}`);
       return;
     }
     try {

@@ -26,6 +26,8 @@
     "vitest.config.ts",
     "vitest.contract.config.ts",
     "playwright.config.ts",
+    "playwright.prod.config.ts",
+    "e2e-prod",
     "e2e"
   ]
 }

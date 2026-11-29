@@ -1,0 +1,290 @@
+# Triển khai JobNPH lên https://jobnph.click
+#
+#   PR vào main      : build image ARM64 + chạy thử cả cụm production trên runner (không deploy)
+#   push main / tag v*: chạy lại toàn bộ test → build + đẩy image lên GHCR → chạy thử cả cụm
+#                       → deploy lên VM Oracle qua SSH → kiểm tra web thật (curl + Playwright)
+#   Mọi trường hợp    : ghi báo cáo thành bình luận trên commit.
+#
+# Secrets cần có (Settings → Secrets and variables → Actions):
+#   SSH_PRIVATE_KEY — khóa SSH vào VM (user ubuntu)
+#   SMTP_USER       — địa chỉ Gmail gửi mail (cũng là email đăng ký Let's Encrypt)
+#   SMTP_PASS       — App Password của Gmail
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['docs/**', '**/*.md']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Không bao giờ có 2 lần deploy chồng lên nhau; lần sau xếp hàng chờ lần trước xong.
+concurrency:
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: false
+
+env:
+  DOMAIN: jobnph.click
+  SSH_HOST: 140.245.54.244
+  SSH_USER: ubuntu
+  REGISTRY: ghcr.io/phuhuy04
+
+jobs:
+  # ---------- 1. Cổng kiểm tra: tái sử dụng 2 workflow CI (PR đã có CI riêng chạy) ----------
+  api-tests:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/api-ci.yml
+
+  web-tests:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write   # job e2e của web-ci ghi bình luận lỗi lên commit
+    uses: ./.github/workflows/web-ci.yml
+
+  # ---------- 2. Build image ARM64 trên runner ARM thật (không giả lập QEMU) ----------
+  build:
+    needs: [api-tests, web-tests]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [api, web]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image ${{ matrix.app }} (linux/arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          platforms: linux/arm64
+          load: true
+          tags: ${{ env.REGISTRY }}/jobnph-${{ matrix.app }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+      - name: Kích thước image
+        run: docker image ls "$REGISTRY/jobnph-${{ matrix.app }}" --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee image-size.txt
+
+      - name: Đẩy lên GHCR
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ env.REGISTRY }}/jobnph-${{ matrix.app }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ github.sha }}"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi
+
+      - name: Lưu image cho job chạy thử
+        run: docker save "$REGISTRY/jobnph-${{ matrix.app }}:${{ github.sha }}" | gzip -1 > image-${{ matrix.app }}.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.app }}
+          path: |
+            image-${{ matrix.app }}.tar.gz
+            image-size.txt
+          retention-days: 1
+
+  # ---------- 3. Chạy thử deploy.sh dựng cả cụm production trên runner ----------
+  smoke:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ShellCheck các script
+        run: |
+          pip install --quiet shellcheck-py
+          shellcheck -x infra/scripts/*.sh infra/scripts/test/*.sh infra/nginx/docker-entrypoint.d/*.sh
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          merge-multiple: false
+
+      - name: Nạp image
+        run: |
+          for app in api web; do gunzip -c "image-$app/image-$app.tar.gz" | docker load; done
+          cat image-*/image-size.txt | tee image-sizes.txt
+
+      - name: Chạy thử deploy.sh (2 lần) + kiểm tra HTTP, WebSocket, HTTPS, bí mật
+        env:
+          API_IMAGE: ${{ env.REGISTRY }}/jobnph-api:${{ github.sha }}
+          WEB_IMAGE: ${{ env.REGISTRY }}/jobnph-web:${{ github.sha }}
+        run: |
+          set -o pipefail
+          bash infra/scripts/test/deploy-local.sh 2>&1 | tee smoke.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-smoke
+          path: |
+            smoke.log
+            image-sizes.txt
+          retention-days: 7
+
+  # ---------- 4. Deploy thật lên VM ----------
+  deploy:
+    needs: smoke
+    if: ${{ !cancelled() && needs.smoke.result == 'success' && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://jobnph.click
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Chuẩn bị khóa SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          if [ -z "$SSH_PRIVATE_KEY" ]; then echo "::error::Thiếu secret SSH_PRIVATE_KEY"; exit 1; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 20 -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host vm\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  ServerAliveInterval 30\n' "$SSH_HOST" "$SSH_USER" > ~/.ssh/config
+          ssh vm 'echo "SSH OK: $(uname -m), $(lsb_release -ds 2>/dev/null)"'
+
+      - name: Chép thư mục infra lên VM
+        run: tar czf - infra | ssh vm 'sudo mkdir -p /opt/jobnph && sudo rm -rf /opt/jobnph/infra && sudo tar xzf - -C /opt/jobnph && sudo chmod +x /opt/jobnph/infra/scripts/*.sh'
+
+      - name: Chạy deploy.sh trên VM
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          # Bí mật đi qua stdin → không nằm trên dòng lệnh, không ghi ra đĩa.
+          {
+            printf 'API_IMAGE=%s\n' "$REGISTRY/jobnph-api:${{ github.sha }}"
+            printf 'WEB_IMAGE=%s\n' "$REGISTRY/jobnph-web:${{ github.sha }}"
+            printf 'DOMAIN=%s\n' "$DOMAIN"
+            printf 'SMTP_USER=%s\n' "$SMTP_USER"
+            printf 'SMTP_PASS=%s\n' "$SMTP_PASS"
+            printf 'GHCR_USER=%s\n' "${{ github.actor }}"
+            printf 'GHCR_TOKEN=%s\n' "$GHCR_TOKEN"
+          } | ssh vm 'sudo bash /opt/jobnph/infra/scripts/deploy.sh --env-stdin' 2>&1 | tee deploy.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-deploy
+          path: deploy.log
+          retention-days: 7
+
+  # ---------- 5. Kiểm tra web thật từ bên ngoài ----------
+  verify:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: HTTPS, chứng chỉ, chuyển hướng
+        run: |
+          set -o pipefail
+          {
+            echo "== health =="
+            curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$DOMAIN/api/v1/health"; echo
+            echo "== http → https =="
+            curl -sI "http://$DOMAIN/viec-lam" | grep -i '^location: https://jobnph.click/viec-lam'
+            echo "== www → gốc =="
+            curl -sI "https://www.$DOMAIN/" | grep -i '^location: https://jobnph.click/'
+            echo "== chứng chỉ =="
+            curl -svo /dev/null "https://$DOMAIN/" 2>&1 | grep -E 'subject:|expire date:|issuer:'
+          } 2>&1 | tee verify.log
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Playwright kiểm tra web thật
+        run: |
+          set -o pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          cd apps/web
+          BASE_URL="https://$DOMAIN" npx playwright test -c playwright.prod.config.ts --reporter=list 2>&1 | tee -a ../../verify.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-verify
+          path: verify.log
+          retention-days: 7
+
+  # ---------- 6. Báo cáo: bình luận lên commit (đọc được cả khi không mở được trang Actions) ----------
+  report:
+    needs: [api-tests, web-tests, build, smoke, deploy, verify]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: log-*
+
+      - name: Ghi bình luận
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          section() { # $1 tiêu đề, $2 file, $3 số dòng cuối
+            [ -f "$2" ] || return 0
+            printf '\n<details><summary>%s</summary>\n\n```\n' "$1"
+            tail -n "$3" "$2"
+            printf '```\n</details>\n'
+          }
+          {
+            echo "### Deploy — \`${GITHUB_REF_NAME}\` (${{ github.event_name }})"
+            echo
+            echo "| Bước | Kết quả |"
+            echo "|---|---|"
+            echo "| api-tests | ${{ needs.api-tests.result }} |"
+            echo "| web-tests | ${{ needs.web-tests.result }} |"
+            echo "| build | ${{ needs.build.result }} |"
+            echo "| smoke | ${{ needs.smoke.result }} |"
+            echo "| deploy | ${{ needs.deploy.result }} |"
+            echo "| verify | ${{ needs.verify.result }} |"
+            echo
+            echo "Run: $RUN_URL"
+            if [ -f log-smoke/image-sizes.txt ]; then echo; echo '```'; cat log-smoke/image-sizes.txt; echo '```'; fi
+            section "smoke (60 dòng cuối)" log-smoke/smoke.log 60
+            section "deploy (60 dòng cuối)" log-deploy/deploy.log 60
+            section "verify (60 dòng cuối)" log-verify/verify.log 60
+          } > comment.md
+          # Phòng hờ: che mọi giá trị bí mật nếu lỡ xuất hiện trong log.
+          if [ -n "$SMTP_PASS" ]; then
+            K="$SMTP_PASS" awk '{ gsub(ENVIRON["K"], "***"); print }' comment.md > c.md && mv c.md comment.md
+          fi
+          gh api "repos/${{ github.repository }}/commits/$SHA/comments" -F body=@comment.md --jq .html_url

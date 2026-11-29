@@ -53,6 +53,8 @@ npm run dev -w apps/web                                # Web: http://localhost:5
 | Lớp 2 (cả 2 phía) | `08-realtime-thong-bao` (Socket.IO, chỉ đẩy sau commit) · `12-cv-builder` (dựng PDF có dấu tiếng Việt) |
 | Frontend | `09-frontend-cau-truc` → `10-tanstack-query-zustand` → `11-form-va-validation` |
 | Test (cả 2 phía) | `13-test` |
+| Đưa lên internet | `14-docker` → `15-ci-cd` → `16-deploy-oracle-https` |
+| Ôn bảo vệ | `17-cau-hoi-bao-ve` (tổng hợp câu hỏi của mọi tài liệu) |
 
 ## Một request đi qua những đâu? (ví dụ `GET /api/v1/health`)
 1. Trình duyệt gửi HTTP request tới cổng 3000.
