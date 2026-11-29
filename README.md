@@ -12,9 +12,13 @@ JobNPH kết nối **ứng viên** và **nhà tuyển dụng**:
 |---|---|
 | Backend | NestJS 12, TypeORM, PostgreSQL 17, Socket.IO, Swagger |
 | Frontend | React 19 + Vite + TypeScript, Tailwind 4, TanStack Query, Zustand, Recharts, @dnd-kit, @react-pdf/renderer |
-| Hạ tầng | Docker Compose, Nginx, GitHub Actions, Oracle Cloud *(Kế hoạch 4)* |
+| Hạ tầng | Docker (image ARM64), Nginx + Let's Encrypt, GitHub Actions (CI/CD), Oracle Cloud |
 
-Tiến độ: xem [`docs/PROGRESS.md`](docs/PROGRESS.md) · Tài liệu học: [`docs/learn/`](docs/learn/) · Thiết kế: [`docs/superpowers/specs/`](docs/superpowers/specs/)
+🌐 **Web chạy thật: https://jobnph.click** · API docs: https://jobnph.click/docs
+
+**Thử ngay:** ứng viên `uv1@jobnph.local`, nhà tuyển dụng `ntd1@jobnph.local`, mật khẩu `Demo@123` (hoặc tự đăng ký tài khoản mới, email xác minh gửi thật). Trên web thật, tài khoản admin dùng mật khẩu riêng không công khai.
+
+Tiến độ: xem [`docs/PROGRESS.md`](docs/PROGRESS.md) · Vận hành server: [`docs/VAN-HANH.md`](docs/VAN-HANH.md) · Tài liệu học: [`docs/learn/`](docs/learn/) · Thiết kế: [`docs/superpowers/specs/`](docs/superpowers/specs/)
 
 ---
 
@@ -54,7 +58,7 @@ Mở **http://localhost:5173** để dùng web (Vite tự chuyển `/api` sang A
 
 Mở **http://localhost:3000/docs** để xem và gọi thử toàn bộ API (Swagger). Bấm **Authorize**, dán `accessToken` lấy từ `POST /api/v1/auth/login`.
 
-### Tài khoản demo (mật khẩu chung: `Demo@123`)
+### Tài khoản demo (mật khẩu chung: `Demo@123`; trên web thật admin dùng mật khẩu riêng)
 | Vai trò | Email | Ghi chú |
 |---|---|---|
 | Admin | `admin@jobnph.local` | Duyệt công ty, duyệt tin, quản lý người dùng |

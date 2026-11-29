@@ -10,7 +10,7 @@
 | KH1 | Backend lõi (Lớp 1) | ✅ Xong (28/11) — 208 test, coverage 96% |
 | KH2 | Frontend lõi (Lớp 1) | ✅ Xong (28/11) — 205 unit · 25 contract · 7 E2E |
 | KH3 | Lớp 2: realtime, phỏng vấn, đánh giá, thống kê, CV builder | ✅ Xong (29/11) — backend 73 unit · 197 e2e; web 285 unit · 33 contract · 11 E2E |
-| KH4 | Docker prod, CI/CD, deploy Oracle + HTTPS | ⬜ |
+| KH4 | Docker prod, CI/CD, deploy Oracle + HTTPS | 🔄 Code + chạy thử trên CI xong (29/11); deploy thật chạy khi merge PR #4 |
 
 ## KH1 — Backend lõi
 
@@ -64,6 +64,19 @@
 | 12 | Web: tạo CV online 3 mẫu, xuất PDF đúng dấu tiếng Việt | ✅ | 11 (có dựng PDF thật) |
 | 13 | Contract + 4 luồng E2E Lớp 2 | ✅ | contract 33/33 · E2E 11/11 (×3 lần liên tiếp) |
 | 14 | Tài liệu học 08, 12, CI, rà soát cuối | ✅ | |
+
+## KH4 — Đưa lên internet
+
+| # | Task | Trạng thái | Test |
+|---|---|---|---|
+| 1 | API sẵn sàng production (kiểm cấu hình chặt, không gửi mail tới địa chỉ demo `.local`) | ✅ | unit 17 · tổng backend 197 e2e xanh |
+| 2 | Dockerfile API + web (multi-stage, ARM64) | ✅ | build trên CI: API 284 MB, web 65 MB |
+| 3 | Nginx: HTTP→HTTPS, www→gốc, proxy API, WebSocket, cache | ✅ | `nginx -t` 2 chế độ + chạy thật qua Nginx |
+| 4 | Compose production + `deploy.sh` idempotent + sao lưu/khôi phục | ✅ | ShellCheck sạch |
+| 5 | Workflow `deploy.yml` (test → build → chạy thử → deploy → kiểm tra → báo cáo) | ✅ | smoke 8 nhóm kiểm tra đạt ngay lần đầu |
+| 6 | Playwright kiểm tra web thật sau deploy | ✅ | 5 ca |
+| 7 | Deploy thật lên https://jobnph.click | ⏭️ | chạy khi merge PR #4 |
+| 8 | Tài liệu 14–17, `VAN-HANH.md`, rà soát cuối | 🔄 | |
 
 ---
 
@@ -150,10 +163,10 @@
   - Thêm 2 lỗi reviewer nêu được thử tái hiện bằng test nhưng không xảy ra thật: đóng hộp thoại kéo thả khi đang lưu; mô tả rất dài trong PDF. Giữ test làm bảo vệ.
 
 ## 🔄 Đang làm
-- (chưa có)
+- **KH4:** rà soát cuối, rồi Huy merge PR #4 → GitHub Actions deploy thật lên https://jobnph.click.
 
 ## ⏭️ Tiếp theo
-- **Kế hoạch 4:** Docker production, CI/CD, triển khai lên Oracle Cloud (VM ARM) với HTTPS. Huy cung cấp tên miền và Gmail App Password khi tới bước này.
+- Sau khi web chạy thật: Huy luyện `docs/learn/17-cau-hoi-bao-ve.md`, thử toàn bộ luồng trên web thật.
 
 ## 📝 Ghi chú quyết định
 - NestJS 12 tạo dự án mặc định dùng **ESM + Vitest + oxlint** (thay cho Jest/ESLint trong kế hoạch). Cú pháp test gần như giống hệt Jest (`describe/it/expect`), nên giữ theo mặc định của framework.
@@ -179,6 +192,12 @@
 - KH3: CV online dựng PDF ngay trên trình duyệt (server ARM nhỏ không phải chạy Chrome). Server vẫn kiểm tra magic bytes và dung lượng.
 - KH3: NTD công ty khác truy cập hồ sơ hoặc lịch phỏng vấn nhận 403, giữ giống KH1. Giới hạn 10 CV (kể cả CV online) trả 400.
 - KH3: Seed demo ~14 giây (tính cả khởi động); riêng phần Lớp 2 ~0,4 giây.
+
+- KH4: build image trên runner ARM thật của GitHub (không giả lập QEMU). Web image = Nginx chứa luôn file React, không tách thêm container.
+- KH4: bí mật (mật khẩu DB, JWT, admin) sinh ngẫu nhiên **trên VM**, không rời VM. Gmail + khóa SSH nằm trong GitHub Secrets (`SMTP_USER`, `SMTP_PASS`, `SSH_PRIVATE_KEY`). Địa chỉ Gmail không ghi vào repo công khai.
+- KH4: deploy chạy lại bao nhiêu lần cũng an toàn: seed demo chỉ lần đầu, `.env` giữ nguyên, mật khẩu admin luôn đặt lại theo `.env`.
+- KH4: không bật `ufw` (ảnh Oracle đã dùng iptables). Không mở IPv6 trong Nginx (container Docker không có IPv6).
+- KH4: proxy của máy Claude chặn đẩy tag, nên không chạy thử deploy thật trước khi merge được. Mọi thứ khác đã chạy thử y hệt trên runner CI (deploy 2 lần, HTTPS tự ký).
 
 ## 🗂️ Việc nhỏ để sau (reviewer gợi ý, chưa ảnh hưởng người dùng)
 **Từ rà soát KH3:**
