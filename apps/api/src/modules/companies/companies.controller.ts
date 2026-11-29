@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, UploadedFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, UploadedFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { DemoReadonly } from '../../common/decorators/demo-readonly.decorator.js';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator.js';
@@ -71,6 +71,22 @@ export class CompaniesController {
   @SingleFileUpload()
   cover(@CurrentUser() u: AuthUser, @UploadedFile() file?: Express.Multer.File) {
     return this.service.setImage(u.id, 'cover', file);
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.EMPLOYER)
+  @DemoReadonly()
+  @Delete('mine/logo')
+  removeLogo(@CurrentUser() u: AuthUser) {
+    return this.service.removeImage(u.id, 'logo');
+  }
+
+  @ApiBearerAuth()
+  @Roles(UserRole.EMPLOYER)
+  @DemoReadonly()
+  @Delete('mine/cover')
+  removeCover(@CurrentUser() u: AuthUser) {
+    return this.service.removeImage(u.id, 'cover');
   }
 
   // --- Công khai ---

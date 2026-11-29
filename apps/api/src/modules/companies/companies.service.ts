@@ -118,6 +118,18 @@ export class CompaniesService {
     return { [`${kind}Url`]: this.storage.publicUrl(key) };
   }
 
+  /** Bỏ logo / ảnh bìa → trang công ty quay về ảnh mặc định. Gọi lại khi đã trống vẫn thành công. */
+  async removeImage(userId: number, kind: 'logo' | 'cover') {
+    const c = await this.access.getMyCompany(userId);
+    const field = kind === 'logo' ? 'logoKey' : 'coverKey';
+    const old = c[field];
+    if (old) {
+      await this.repo.update(c.id, { [field]: null, modifiedBy: userId });
+      await this.storage.remove(old);
+    }
+    return { [`${kind}Url`]: null };
+  }
+
   // ---------- Công khai ----------
 
   async publicList(q: CompanyQueryDto) {

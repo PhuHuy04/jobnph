@@ -87,6 +87,23 @@ describe('Công ty (e2e)', () => {
     expect(res.body.logoUrl).toMatch(/^\/uploads\/logo\//);
   });
 
+  it('xóa logo / ảnh bìa → về mặc định (null), file cũ bị xóa; xóa lần nữa vẫn 200', async () => {
+    const up = await http().post('/api/v1/companies/mine/cover').set(bearer(emp.accessToken)).attach('file', pngBuffer(300), 'cover.png');
+    expect((await http().get(up.body.coverUrl)).status).toBe(200);
+    for (const kind of ['logo', 'cover'] as const) {
+      const res = await http().delete(`/api/v1/companies/mine/${kind}`).set(bearer(emp.accessToken));
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ [`${kind}Url`]: null });
+      expect((await http().delete(`/api/v1/companies/mine/${kind}`).set(bearer(emp.accessToken))).status).toBe(200);
+    }
+    expect((await http().get(up.body.coverUrl)).status).toBe(404);
+    const mine = await http().get('/api/v1/companies/mine').set(bearer(emp.accessToken));
+    expect(mine.body.logoUrl).toBeNull();
+    expect(mine.body.coverUrl).toBeNull();
+    // Tải logo lại để các bước sau giữ nguyên như cũ
+    await http().post('/api/v1/companies/mine/logo').set(bearer(emp.accessToken)).attach('file', pngBuffer(300), 'logo.png');
+  });
+
   it('admin xem danh sách chờ duyệt, verify → công khai 200 + mail cho OWNER', async () => {
     const mail = app.get(MailService);
     mail.outbox.length = 0;

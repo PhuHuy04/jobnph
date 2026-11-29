@@ -20,6 +20,8 @@ export const setAddresses = (addresses: AddressBody[]) =>
   api.put('/companies/mine/addresses', { addresses }).then((r) => r.data);
 export const uploadLogo = (file: File) => upload('/companies/mine/logo', file);
 export const uploadCover = (file: File) => upload('/companies/mine/cover', file);
+export const removeLogo = () => api.delete<{ logoUrl: null }>('/companies/mine/logo').then((r) => r.data);
+export const removeCover = () => api.delete<{ coverUrl: null }>('/companies/mine/cover').then((r) => r.data);
 
 // Tin tuyển dụng
 export const getEmployerJobs = (params: EmployerJobParams) =>
