@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { UserRole } from '../src/common/enums.js';
 import { demoKey, runDemoImages } from '../src/database/seeds/demo-images/index.js';
 import { brandOf } from '../src/database/seeds/demo-images/logos.js';
+import { demoCompany } from '../src/database/seeds/data/companies.js';
 import { createUser } from './utils/factories.js';
 import { resetDb } from './utils/db.js';
 import { createTestApp } from './utils/test-app.js';
@@ -57,21 +58,27 @@ describe('Ảnh minh họa dữ liệu demo (seed images)', () => {
     );
 
     const first = await runDemoImages(ds, { uploadDir: UPLOAD_DIR });
+    expect(first.renamed).toBe(2);
     expect(first.companyUpdates).toBe(2);
     expect(first.candidateUpdates).toBe(2);
 
-    const rows: { id: number; logo_key: string | null; cover_key: string | null }[] = await ds.query(`SELECT id, logo_key, cover_key FROM companies ORDER BY id`);
+    type Row = { id: number; name: string; slug: string; website: string; logo_key: string | null; cover_key: string | null };
+    const rows: Row[] = await ds.query(`SELECT id, name, slug, website, logo_key, cover_key FROM companies ORDER BY id`);
     const byId = new Map(rows.map((r) => [r.id, r]));
-    expect(byId.get(demoA)!.logo_key).toBe(demoKey.logo(demoA));
-    expect(byId.get(demoB)!.logo_key).toBe(demoKey.logo(demoB));
-    expect(byId.get(real)).toMatchObject({ logo_key: 'logo/2026/11/real.png', cover_key: null });
+    // Tên kiểu cũ "Công ty TNHH Đại Việt 3" → bộ tên mới, kèm slug/website mới
+    expect(byId.get(demoA)).toMatchObject({ name: demoCompany(0).name, website: `https://www.${demoCompany(0).domain}` });
+    expect(byId.get(demoB)!.name).toBe(demoCompany(1).name);
+    expect(byId.get(demoA)!.slug).toMatch(/^cong-ty-/);
+    expect(byId.get(demoA)!.logo_key).toBe(demoKey.logo(demoA, demoCompany(0).name));
+    expect(byId.get(demoB)!.logo_key).toBe(demoKey.logo(demoB, demoCompany(1).name));
+    expect(byId.get(real)).toMatchObject({ name: 'Công ty Thật', slug: 'cong-ty-3', logo_key: 'logo/2026/11/real.png', cover_key: null });
     for (const r of [byId.get(demoA)!, byId.get(demoB)!]) {
       const logo = await readFile(join(root, r.logo_key!));
       expect(logo.subarray(0, 4)).toEqual(PNG); // PNG thật
       expect(existsSync(join(root, r.cover_key!))).toBe(true);
     }
     // Hai công ty cùng tên thương hiệu vẫn có logo khác nhau
-    const [a, b] = await Promise.all([readFile(join(root, demoKey.logo(demoA))), readFile(join(root, demoKey.logo(demoB)))]);
+    const [a, b] = await Promise.all([readFile(join(root, byId.get(demoA)!.logo_key!)), readFile(join(root, byId.get(demoB)!.logo_key!))]);
     expect(a.equals(b)).toBe(false);
     expect(existsSync(join(root, 'logo/2026/11/lion.png'))).toBe(false);
 
@@ -82,12 +89,24 @@ describe('Ảnh minh họa dữ liệu demo (seed images)', () => {
     expect(av.get(realCand.id)).toBeNull();
 
     // Chạy lại: không vẽ lại, không cập nhật gì
-    expect(await runDemoImages(ds, { uploadDir: UPLOAD_DIR })).toEqual({ rendered: 0, companyUpdates: 0, candidateUpdates: 0 });
+    expect(await runDemoImages(ds, { uploadDir: UPLOAD_DIR })).toEqual({ renamed: 0, rendered: 0, companyUpdates: 0, candidateUpdates: 0 });
   });
 
   it('tách tên thương hiệu và chữ viết tắt đúng với tên tiếng Việt', () => {
     expect(brandOf('Công ty TNHH Thương mại Phương Nam 12')).toEqual({ brand: 'Phương Nam', initials: 'PN' });
     expect(brandOf('Công ty Cổ phần Công nghệ Đại Việt 9')).toEqual({ brand: 'Đại Việt', initials: 'ĐV' });
     expect(brandOf('Công ty TNHH MTV Tân Á 7')).toEqual({ brand: 'Tân Á', initials: 'TÁ' });
+    expect(brandOf('Công ty Cổ phần Đầu tư Xây dựng Vĩnh Long')).toEqual({ brand: 'Vĩnh Long', initials: 'VL' });
+    expect(brandOf('Công ty TNHH MTV Thương mại Dịch vụ Phú Sơn')).toEqual({ brand: 'Phú Sơn', initials: 'PS' });
+    expect(brandOf('Công ty TNHH Pixel Forge Việt Nam')).toEqual({ brand: 'Pixel Forge', initials: 'PF' });
+  });
+
+  it('bộ tên mới: 300 công ty đầu không trùng tên, có tên miền và giới thiệu riêng', () => {
+    const list = Array.from({ length: 300 }, (_, i) => demoCompany(i));
+    expect(new Set(list.map((c) => c.name)).size).toBe(300);
+    for (const c of list.slice(0, 20)) {
+      expect(c.domain).toMatch(/^[a-z0-9]+-[a-z]+\.vn$/);
+      expect(c.description).toContain(c.name);
+    }
   });
 });
