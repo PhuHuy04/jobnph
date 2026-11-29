@@ -38,6 +38,27 @@ describe('Trang chi tiết tin', () => {
     expect(router.state.location.search).toBe('?redirect=%2Fviec-lam%2Fke-toan-tong-hop-101');
   });
 
+  it('đến từ thẻ xem nhanh (?ung-tuyen=1): khách → đăng nhập, quay lại vẫn mở hộp ứng tuyển', async () => {
+    useAuthStore.getState().clear();
+    const { router } = renderWithProviders(<JobDetailPage />, { ...opts, route: `${opts.route}?ung-tuyen=1` });
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/dang-nhap'));
+    expect(router.state.location.search).toBe('?redirect=%2Fviec-lam%2Fke-toan-tong-hop-101%3Fung-tuyen%3D1');
+  });
+
+  it('?ung-tuyen=1 + ứng viên chưa nộp → mở sẵn hộp thoại; đóng thì bỏ tham số khỏi URL', async () => {
+    server.use(
+      http.get('/api/v1/applications/mine/job-ids', () => HttpResponse.json([])),
+      http.get('/api/v1/cvs', () => HttpResponse.json([])),
+    );
+    useAuthStore.getState().setSession({ accessToken: 't', user: candidateUser });
+    const { router } = renderWithProviders(<JobDetailPage />, { ...opts, route: `${opts.route}?ung-tuyen=1` });
+    const dialog = await screen.findByRole('dialog', { name: 'Ứng tuyển' });
+    expect(dialog).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('ứng viên đã nộp tin này → nút "Đã ứng tuyển" bị vô hiệu', async () => {
     server.use(http.get('/api/v1/applications/mine/job-ids', () => HttpResponse.json([101])));
     useAuthStore.getState().setSession({ accessToken: 't', user: candidateUser });

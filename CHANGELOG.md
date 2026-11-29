@@ -7,6 +7,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Redesigned home page: hero search, paged category menu, auto-rotating feature banners,
+  "Việc làm nổi bật" grid (3 columns, quick filters by location / salary / experience /
+  category, arrow pagination) and a logo grid of top companies.
+- Hover preview on job titles (desktop): salary, location, experience, deadline, description and
+  requirements, with "Ứng tuyển" (opens the apply dialog on the job page, or sign-in first) and
+  "Xem chi tiết".
+- Announcement bar on public pages that rotates every 5 s with live job/company counts; pauses on
+  hover/focus and respects reduced motion.
+- HOT / GẤP job badges (many views / deadline within 7 days); search results now include `viewCount`.
+- Realistic demo company names (brand + industry, 16 industries) with matching domains and
+  industry-specific descriptions. Existing demo companies with the old naming are renamed on deploy.
 - Contributing guide, pull request template and this changelog.
 - Mobile E2E project (Playwright, 360px touch viewport) that fails on any horizontal overflow
   across public, candidate, employer and admin pages.

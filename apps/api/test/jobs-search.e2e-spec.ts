@@ -96,6 +96,11 @@ describe('Tìm kiếm việc làm (e2e)', () => {
     expect(r.items.map((j) => j.title)).not.toContain('Kế toán viên ẩn');
   });
 
+  it('mỗi tin có lượt xem (viewCount) để giao diện gắn nhãn HOT', async () => {
+    const r = await search('');
+    for (const j of r.items as unknown as { viewCount: unknown }[]) expect(Number.isInteger(j.viewCount)).toBe(true);
+  });
+
   it('lọc tỉnh 79 → chỉ backend, có tên tỉnh', async () => {
     const r = await search('provinceId=79');
     expect(r.items.map((j) => j.id)).toEqual([ids.backend]);

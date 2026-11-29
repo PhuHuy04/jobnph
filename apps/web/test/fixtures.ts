@@ -34,6 +34,7 @@ export const jobCard = (over: Partial<JobCard> = {}): JobCard => ({
   level: 'JUNIOR',
   workType: 'FULL_TIME',
   experienceMin: 1,
+  viewCount: 120,
   provinces: ['Thành phố Hà Nội'],
   company: { id: 5, name: 'Công ty TNHH An Phát', slug: 'cong-ty-tnhh-an-phat', logoUrl: null },
   ...over,

@@ -8,8 +8,6 @@ import { toSlug } from '../../common/utils/slug.js';
 import { addDays, vnToday } from '../../common/utils/vn-date.js';
 import {
   CATEGORY_TREE,
-  COMPANY_NAMES,
-  COMPANY_TYPES,
   FIRST_NAMES,
   HOT_PROVINCES,
   JOB_TITLES,
@@ -20,6 +18,7 @@ import {
   STREETS,
   WORKING_TIMES,
 } from './data/catalog.js';
+import { demoCompany } from './data/companies.js';
 import { seedLayer2 } from './layer2.seed.js';
 import { simplePdf } from './simple-pdf.js';
 
@@ -238,13 +237,15 @@ export async function runDemoSeed(ds: DataSource, opts: { uploadDir: string; log
   log('Công ty…');
   const companies = employerIds.map((ownerId, i) => {
     const n = i + 1;
-    const nm = `Công ty ${r.pick(COMPANY_TYPES)} ${r.pick(COMPANY_NAMES)} ${n}`;
+    const profile = demoCompany(i);
     const status = n <= 190 ? 'VERIFIED' : n <= 197 ? 'PENDING' : 'REJECTED';
     return {
       ownerId,
       tax: `02${String(n).padStart(8, '0')}`,
-      name: nm,
-      slug: `${toSlug(nm)}`,
+      name: profile.name,
+      slug: toSlug(profile.name),
+      domain: profile.domain,
+      description: profile.description,
       size: r.pick(['1-9', '10-49', '50-199', '200-499', '500-999', '1000+']),
       status,
       reason: status === 'REJECTED' ? 'Thông tin mã số thuế không khớp với giấy phép kinh doanh' : null,
@@ -258,17 +259,10 @@ export async function runDemoSeed(ds: DataSource, opts: { uploadDir: string; log
       { name: 'name', type: 'text', values: companies.map((c) => c.name) },
       { name: 'slug', type: 'text', values: companies.map((c) => c.slug) },
       { name: 'size', type: 'text', values: companies.map((c) => c.size) },
-      { name: 'website', type: 'text', values: companies.map((c) => `https://${c.slug}.vn`) },
-      { name: 'email', type: 'text', values: companies.map((c) => `tuyendung@${c.slug}.vn`) },
+      { name: 'website', type: 'text', values: companies.map((c) => `https://www.${c.domain}`) },
+      { name: 'email', type: 'text', values: companies.map((c) => `tuyendung@${c.domain}`) },
       { name: 'phone', type: 'text', values: companies.map(() => `02${String(r.int(0, 99_999_999)).padStart(8, '0')}`) },
-      {
-        name: 'description',
-        type: 'text',
-        values: companies.map(
-          (c) =>
-            `<p><strong>${c.name}</strong> là doanh nghiệp hoạt động trong nhiều lĩnh vực, với đội ngũ trẻ trung, năng động.</p><ul><li>Môi trường làm việc chuyên nghiệp</li><li>Lộ trình thăng tiến rõ ràng</li><li>Đào tạo nội bộ thường xuyên</li></ul>`,
-        ),
-      },
+      { name: 'description', type: 'text', values: companies.map((c) => c.description) },
       { name: 'verify_status', type: 'text', values: companies.map((c) => c.status) },
       { name: 'reject_reason', type: 'text', values: companies.map((c) => c.reason) },
       { name: 'verified_at', type: 'timestamptz', values: companies.map((c) => (c.status === 'VERIFIED' ? new Date() : null)) },

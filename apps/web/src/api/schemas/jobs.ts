@@ -20,6 +20,7 @@ export const JobCard = z.object({
   level: JobLevel,
   workType: WorkType,
   experienceMin: z.number().int(),
+  viewCount: z.number().int(),
   provinces: z.array(z.string()),
   company: z.object({ id: z.number().int(), name: z.string(), slug: z.string(), logoUrl: z.string().nullable() }),
 });

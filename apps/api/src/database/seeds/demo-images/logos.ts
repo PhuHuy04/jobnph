@@ -4,6 +4,8 @@
  * kể cả khi tên công ty trùng phần thương hiệu (vd nhiều "Đại Việt").
  */
 
+import { INDUSTRY_WORDS } from '../data/companies.js';
+
 export type Palette = { main: string; accent: string; dark: string };
 
 /** Bảng màu doanh nghiệp (chính, nhấn, đậm). */
@@ -28,15 +30,28 @@ export const PALETTES: Palette[] = [
 
 export const FONTS = { sans: 'Be Vietnam Pro', geo: 'Poppins', serif: 'Crimson Text' } as const;
 
-/** "Công ty TNHH Thương mại Phương Nam 12" → { brand: "Phương Nam", initials: "PN" } */
+/**
+ * Tách thương hiệu khỏi tên đầy đủ để lấy chữ viết tắt:
+ *   "Công ty Cổ phần Công nghệ Thiên Long" → "Thiên Long" (TL)
+ *   "Công ty TNHH Pixel Forge Việt Nam"    → "Pixel Forge" (PF)
+ *   "Công ty TNHH Thương mại Phương Nam 12" (tên kiểu cũ) → "Phương Nam" (PN)
+ */
 export function brandOf(companyName: string) {
-  const brand = companyName
-    .replace(/^Công ty\s+/i, '')
-    .replace(/^(TNHH|Cổ phần|CP)(\s+(MTV|Thương mại|Công nghệ))?\s+/i, '')
+  let brand = companyName
+    .replace(/^(Công ty|Tập đoàn)\s+/i, '')
+    .replace(/^(Cổ phần|CP|TNHH)(\s+MTV)?\s+/i, '')
+    .replace(/\s+Việt Nam$/i, '')
     .replace(/\s+\d+$/, '')
     .trim();
-  const words = brand.split(/\s+/).filter(Boolean);
-  const initials = words.slice(0, 2).map((w) => w[0]!.toLocaleUpperCase('vi')).join('') || '?';
+  const words = [...INDUSTRY_WORDS, 'Thương mại', 'Công nghệ'].sort((a, b) => b.length - a.length);
+  for (const w of words) {
+    if (brand.toLocaleLowerCase('vi').startsWith(`${w.toLocaleLowerCase('vi')} `)) {
+      brand = brand.slice(w.length + 1);
+      break;
+    }
+  }
+  const parts = brand.split(/\s+/).filter(Boolean);
+  const initials = parts.slice(0, 2).map((w) => w[0]!.toLocaleUpperCase('vi')).join('') || '?';
   return { brand, initials };
 }
 

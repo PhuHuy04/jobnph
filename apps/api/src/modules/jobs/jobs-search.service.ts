@@ -23,6 +23,7 @@ type Row = {
   level: string;
   work_type: string;
   experience_min: number;
+  view_count: number;
   provinces: string[] | null;
   company_id: number;
   company_name: string;
@@ -90,7 +91,7 @@ export class JobsSearchService {
     const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total ${from}`, params);
     const rows: Row[] = await this.ds.query(
       `SELECT j.id, j.slug, j.title, j.salary_min, j.salary_max, j.salary_negotiable, j.due_date,
-              j.published_at, j.level, j.work_type, j.experience_min,
+              j.published_at, j.level, j.work_type, j.experience_min, j.view_count,
               c.id AS company_id, c.name AS company_name, c.slug AS company_slug, c.logo_key,
               (SELECT array_agg(DISTINCT pr.name) FROM job_locations l JOIN provinces pr ON pr.id = l.province_id
                 WHERE l.job_id = j.id) AS provinces
@@ -153,6 +154,7 @@ export class JobsSearchService {
       level: r.level,
       workType: r.work_type,
       experienceMin: r.experience_min,
+      viewCount: r.view_count,
       provinces: (r.provinces ?? []).sort((a, b) => a.localeCompare(b, 'vi')),
       company: { id: r.company_id, name: r.company_name, slug: r.company_slug, logoUrl: this.storage.publicUrl(r.logo_key) },
     };
