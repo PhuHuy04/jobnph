@@ -15,6 +15,12 @@ server {
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
     }
+    # Cho healthcheck của Docker (luôn trả lời qua HTTP, kể cả khi đã bật HTTPS).
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
 
     include /etc/nginx/snippets/app-locations.conf;
 }

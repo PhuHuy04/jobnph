@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# Triển khai JobNPH lên VM. GitHub Actions gọi script này qua SSH sau mỗi lần merge vào main.
+# Chạy lại bao nhiêu lần cũng an toàn (idempotent):
+#   - chưa có Docker → cài; chưa có .env → sinh bí mật; đã có → GIỮ NGUYÊN
+#   - seed dữ liệu demo CHỈ lần đầu; luôn đặt mật khẩu admin theo .env
+#   - chưa có chứng chỉ HTTPS → xin Let's Encrypt
+#
+# Biến đầu vào (môi trường, hoặc dòng KEY=VALUE qua stdin khi gọi với --env-stdin):
+#   API_IMAGE, WEB_IMAGE, DOMAIN   (bắt buộc)
+#   SMTP_USER, SMTP_PASS           (Gmail gửi mail; thiếu thì web vẫn chạy nhưng không gửi được mail)
+#   GHCR_USER, GHCR_TOKEN          (đăng nhập GHCR để kéo image)
+#   APP_DIR (mặc định /opt/jobnph), SKIP_CERT=1, SKIP_SYSTEM=1 (dùng khi chạy thử trên CI)
+set -euo pipefail
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ALLOWED_KEYS=' API_IMAGE WEB_IMAGE DOMAIN SMTP_USER SMTP_PASS GHCR_USER GHCR_TOKEN '
+
+if [ "${1:-}" = "--env-stdin" ]; then
+  # Đọc biến từ stdin để bí mật không nằm trên dòng lệnh (ps) hay trong file trên đĩa.
+  while IFS= read -r line || [ -n "$line" ]; do
+    key=${line%%=*}
+    case "$ALLOWED_KEYS" in *" $key "*) export "$key=${line#*=}" ;; esac
+  done
+fi
+
+# shellcheck source=lib.sh
+. "$HERE/lib.sh"
+
+: "${API_IMAGE:?Thiếu API_IMAGE}" "${WEB_IMAGE:?Thiếu WEB_IMAGE}" "${DOMAIN:?Thiếu DOMAIN}"
+SMTP_USER=${SMTP_USER:-}
+SMTP_PASS=${SMTP_PASS:-}
+SMTP_PASS=${SMTP_PASS// /}   # App Password Gmail hay được copy kèm dấu cách: "abcd efgh ..."
+[ -f "$COMPOSE_FILE" ] || die "Không thấy $COMPOSE_FILE"
+
+# ---------- 1. Hệ thống: Docker, fail2ban, tự cập nhật bảo mật ----------
+install_system() {
+  if ! command -v docker >/dev/null 2>&1; then
+    log "Cài Docker (kho apt chính thức của Docker)…"
+    apt-get update -qq
+    apt-get install -y -qq ca-certificates curl gnupg >/dev/null
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" \
+      > /etc/apt/sources.list.d/docker.list
+    apt-get update -qq
+    apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
+    systemctl enable --now docker
+    id ubuntu >/dev/null 2>&1 && usermod -aG docker ubuntu
+  fi
+  local pkgs=()
+  dpkg -s fail2ban >/dev/null 2>&1 || pkgs+=(fail2ban)
+  dpkg -s unattended-upgrades >/dev/null 2>&1 || pkgs+=(unattended-upgrades)
+  if [ ${#pkgs[@]} -gt 0 ]; then
+    log "Cài ${pkgs[*]}…"
+    apt-get install -y -qq "${pkgs[@]}" >/dev/null
+    systemctl enable --now fail2ban >/dev/null 2>&1 || true
+  fi
+}
+
+# ---------- 2. File .env: sinh bí mật lần đầu, các lần sau giữ nguyên ----------
+ensure_env() {
+  mkdir -p "$APP_DIR/backups"
+  if [ ! -f "$ENV_FILE" ]; then
+    log "Lần đầu: sinh bí mật ngẫu nhiên vào $ENV_FILE"
+    local pg admin
+    pg=$(gen_secret 24)
+    admin=$(gen_password)
+    (
+      umask 077
+      cat > "$ENV_FILE" <<ENV
+# Sinh tự động bởi deploy.sh — KHÔNG commit, KHÔNG chia sẻ. Xem docs/VAN-HANH.md
+NODE_ENV=production
+PORT=3000
+POSTGRES_USER=jobnph
+POSTGRES_DB=jobnph
+POSTGRES_PASSWORD=$pg
+DATABASE_URL=postgres://jobnph:$pg@postgres:5432/jobnph
+JWT_ACCESS_SECRET=$(gen_secret 48)
+JWT_REFRESH_SECRET=$(gen_secret 48)
+UPLOAD_DIR=/data/uploads
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+ADMIN_EMAIL=admin@jobnph.local
+ADMIN_PASSWORD=$admin
+ENV
+      printf '%s\n' "$admin" > "$APP_DIR/ADMIN_PASSWORD.txt"
+    )
+    chmod 600 "$ENV_FILE" "$APP_DIR/ADMIN_PASSWORD.txt"
+  else
+    log "Đã có .env — giữ nguyên mật khẩu DB, JWT secret, mật khẩu admin"
+  fi
+  # Các giá trị không phải bí mật sinh ra (hoặc đến từ GitHub Secrets) thì cập nhật mỗi lần.
+  set_env APP_URL "https://$DOMAIN"
+  set_env DOMAIN "$DOMAIN"
+  set_env API_IMAGE "$API_IMAGE"
+  set_env WEB_IMAGE "$WEB_IMAGE"
+  if [ -n "$SMTP_USER" ]; then
+    set_env SMTP_USER "$SMTP_USER"
+    set_env MAIL_FROM "\"JobNPH <$SMTP_USER>\""
+  fi
+  if [ -n "$SMTP_PASS" ]; then
+    set_env SMTP_PASS "$SMTP_PASS"
+  fi
+  if [ -z "$(get_env SMTP_PASS)" ]; then
+    log "CẢNH BÁO: chưa có SMTP_PASS — web chạy nhưng không gửi được email"
+  fi
+}
+
+# ---------- 3. Chờ API trả lời health ----------
+wait_health() {
+  local url=$1 i
+  shift
+  for i in $(seq 1 60); do
+    if curl -fsS --max-time 5 "$@" "$url" 2>/dev/null | grep -q '"status":"ok"'; then
+      log "Health OK ($url) sau ${i} lần thử"
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+dump_debug() {
+  log "---- docker compose ps ----"
+  dc ps 2>&1 | redact || true
+  log "---- 80 dòng log cuối của api/web ----"
+  dc logs --no-color --tail 80 api web 2>&1 | redact || true
+}
+
+main() {
+  [ "${SKIP_SYSTEM:-0}" = "1" ] || install_system
+  ensure_env
+
+  if [ -n "${GHCR_TOKEN:-}" ]; then
+    printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github}" --password-stdin >/dev/null
+    trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+  fi
+
+  log "Kéo image: $API_IMAGE, $WEB_IMAGE"
+  dc pull --quiet
+
+  log "Khởi động Postgres…"
+  dc up -d --wait postgres
+
+  log "Chạy migration (trước khi đổi sang API mới)…"
+  dc run --rm --no-deps api node dist/database/cli.js run
+
+  if [ ! -f "$APP_DIR/.seeded-demo" ]; then
+    log "Lần đầu: seed dữ liệu demo (khoảng 1–2 phút)…"
+    dc run --rm --no-deps api node dist/database/seeds/run-seed.js demo
+    touch "$APP_DIR/.seeded-demo"
+  else
+    log "Đã seed demo trước đó — bỏ qua (giữ dữ liệu người dùng thật)"
+  fi
+  log "Đặt mật khẩu admin theo .env…"
+  dc run --rm --no-deps api node dist/database/seeds/run-seed.js admin
+
+  log "Khởi động toàn bộ dịch vụ…"
+  if ! dc up -d --remove-orphans --wait --wait-timeout 180; then
+    dump_debug
+    die "Dịch vụ không khỏe sau 180 giây"
+  fi
+
+  local health_url curl_args=()
+  if [ "${SKIP_CERT:-0}" = "1" ]; then
+    health_url="http://localhost/api/v1/health"
+  else
+    if ! dc run --rm --no-deps --entrypoint sh certbot -c "test -s /etc/letsencrypt/live/$DOMAIN/fullchain.pem"; then
+      log "Chưa có chứng chỉ HTTPS → xin Let's Encrypt cho $DOMAIN và www.$DOMAIN…"
+      local email_args=(--register-unsafely-without-email)
+      if [ -n "$SMTP_USER" ]; then email_args=(--email "$SMTP_USER"); fi
+      dc run --rm --no-deps certbot certonly --webroot -w /var/www/certbot \
+        -d "$DOMAIN" -d "www.$DOMAIN" "${email_args[@]}" \
+        --agree-tos --non-interactive --no-eff-email
+      dc restart web
+    fi
+    # Gọi qua 127.0.0.1 nhưng vẫn kiểm chứng chỉ đúng tên miền.
+    health_url="https://$DOMAIN/api/v1/health"
+    curl_args=(--resolve "$DOMAIN:443:127.0.0.1")
+  fi
+
+  if ! wait_health "$health_url" "${curl_args[@]}"; then
+    dump_debug
+    die "API không trả lời health sau 120 giây"
+  fi
+
+  docker image prune -f >/dev/null
+  [ "${SKIP_SYSTEM:-0}" = "1" ] || install_backup_cron
+  log "Triển khai xong: https://$DOMAIN"
+}
+
+install_backup_cron() {
+  local cron=/etc/cron.d/jobnph-backup
+  # 19:30 UTC = 02:30 giờ Việt Nam
+  printf '%s\n' \
+    'SHELL=/bin/bash' \
+    "30 19 * * * root APP_DIR=$APP_DIR $APP_DIR/infra/scripts/backup.sh >> $APP_DIR/backups/backup.log 2>&1" \
+    > "$cron.tmp"
+  chmod 644 "$cron.tmp"
+  mv "$cron.tmp" "$cron"
+}
+
+main "$@"
