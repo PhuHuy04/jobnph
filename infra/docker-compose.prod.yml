@@ -1,0 +1,83 @@
+# Cụm production của JobNPH trên VM Oracle (ARM64). Không chạy tay file này —
+# infra/scripts/deploy.sh gọi nó với đúng tham số:
+#   docker compose -p jobnph -f infra/docker-compose.prod.yml --env-file .env ...
+# Biến ${...} lấy từ /opt/jobnph/.env (sinh tự động trên VM, không nằm trong git).
+#
+# JobNPH chạy SAU cổng vào chung của máy (repo PhuHuy04/nph-server, cài ở /opt/nph-server):
+#   Internet → Caddy "edge-caddy" (giữ 80/443, lo HTTPS) → mạng "edge" → web (Nginx) → api → postgres
+# - Không service nào ở đây mở cổng ra máy (không có "ports"). Thêm dự án khác không đụng tới JobNPH.
+# - Chỉ "web" nối vào mạng chung "edge", với tên riêng "jobnph-web". api và postgres chỉ ở mạng
+#   riêng của JobNPH ("default") → dự án khác trên cùng máy không nhìn thấy.
+# - Dùng tên có tiền tố (jobnph-web, jobnph-api) vì web ở 2 mạng: gọi "api" trần có thể trúng
+#   một container tên "api" của dự án khác trên mạng edge.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m   # mỗi file log tối đa 10 MB
+    max-file: '3'   # giữ 3 file → không bao giờ đầy ổ đĩa vì log
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jobnph}
+      POSTGRES_DB: ${POSTGRES_DB:-jobnph}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD}
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Không có "ports": Postgres chỉ nhận kết nối từ các container trong mạng nội bộ.
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    logging: *logging
+
+  api:
+    image: ${API_IMAGE:?Thiếu API_IMAGE}
+    restart: unless-stopped
+    env_file: ../.env
+    volumes:
+      - uploads:/data/uploads
+    networks:
+      default:
+        aliases: [jobnph-api]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 768m
+    logging: *logging
+
+  web:
+    image: ${WEB_IMAGE:?Thiếu WEB_IMAGE}
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: jobnph-api:3000
+    # Không có "ports": Caddy của cổng vào gọi vào qua mạng edge (reverse_proxy jobnph-web:80).
+    networks:
+      default:
+      edge:
+        aliases: [jobnph-web]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/nginx-health | grep -q ok']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    mem_limit: 256m
+    logging: *logging
+
+networks:
+  edge:
+    external: true   # mạng chung của máy, tạo bởi /opt/nph-server/scripts/site.sh ensure-network
+    name: edge
+
+volumes:
+  pgdata:
+  uploads:
