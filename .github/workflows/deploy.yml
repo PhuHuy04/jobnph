@@ -6,6 +6,7 @@
 #   Mọi trường hợp    : ghi báo cáo thành bình luận trên commit.
 #
 # Secrets cần có (Settings → Secrets and variables → Actions):
+#   SSH_HOST        — địa chỉ IP của VM (để trong Secrets cho repo public không lộ IP)
 #   SSH_PRIVATE_KEY — khóa SSH vào VM (user ubuntu)
 #   SMTP_USER       — địa chỉ Gmail gửi mail
 #   SMTP_PASS       — App Password của Gmail
@@ -29,7 +30,6 @@ concurrency:
 
 env:
   DOMAIN: jobnph.click
-  SSH_HOST: 140.245.54.244
   SSH_USER: ubuntu
   REGISTRY: ghcr.io/phuhuy04
 
@@ -158,8 +158,10 @@ jobs:
 
       - name: Chuẩn bị khóa SSH
         env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
+          if [ -z "$SSH_HOST" ]; then echo "::error::Thiếu secret SSH_HOST"; exit 1; fi
           if [ -z "$SSH_PRIVATE_KEY" ]; then echo "::error::Thiếu secret SSH_PRIVATE_KEY"; exit 1; fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy

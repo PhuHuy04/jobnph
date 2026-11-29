@@ -69,6 +69,25 @@ install_system() {
     "${apt[@]}" install "${pkgs[@]}" >/dev/null
     systemctl enable --now fail2ban >/dev/null 2>&1 || true
   fi
+  harden_ssh
+}
+
+# SSH chỉ cho đăng nhập bằng khóa, không cho root. Kiểm tra cấu hình bằng `sshd -t` trước khi
+# nạp; sai thì xóa file vừa ghi để không bao giờ tự khóa mình ngoài VM. Phiên SSH đang mở không bị ngắt.
+harden_ssh() {
+  local conf=/etc/ssh/sshd_config.d/10-jobnph-hardening.conf want
+  want=$'# Ghi bởi jobnph/infra/scripts/deploy.sh\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n'
+  [ -d /etc/ssh/sshd_config.d ] || return 0
+  [ -f "$conf" ] && [ "$(cat "$conf")"$'\n' = "$want" ] && return 0
+  printf '%s' "$want" > "$conf"
+  chmod 644 "$conf"
+  if sshd -t 2>/dev/null; then
+    systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+    log "SSH: chỉ đăng nhập bằng khóa, tắt mật khẩu và root"
+  else
+    rm -f "$conf"
+    log "CẢNH BÁO: cấu hình SSH mới không hợp lệ — giữ nguyên cấu hình cũ"
+  fi
 }
 
 # ---------- 2. File .env: sinh bí mật lần đầu, các lần sau giữ nguyên ----------
@@ -108,6 +127,8 @@ ENV
   set_env DOMAIN "$DOMAIN"
   set_env API_IMAGE "$API_IMAGE"
   set_env WEB_IMAGE "$WEB_IMAGE"
+  # Tài khoản demo công khai (…@jobnph.local) không sửa được trang công ty, đánh giá, ảnh đại diện.
+  set_env DEMO_LOCK true
   if [ -n "$SMTP_USER" ]; then
     set_env SMTP_USER "$SMTP_USER"
     set_env MAIL_FROM "\"JobNPH <$SMTP_USER>\""
