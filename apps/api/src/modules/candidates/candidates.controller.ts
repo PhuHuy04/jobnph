@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Patch, Post, UploadedFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { DemoReadonly } from '../../common/decorators/demo-readonly.decorator.js';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '../../common/enums.js';
@@ -24,6 +25,7 @@ export class CandidatesController {
     return this.service.update(u.id, dto);
   }
 
+  @DemoReadonly()
   @Post('avatar')
   @HttpCode(200)
   @SingleFileUpload()

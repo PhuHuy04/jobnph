@@ -13,7 +13,7 @@ Nền tảng kết nối **ứng viên** và **nhà tuyển dụng**: tìm việ
 | Ứng viên | `uv1@jobnph.local` … `uv5@jobnph.local` | `Demo@123` |
 | Nhà tuyển dụng | `ntd1@jobnph.local` … `ntd5@jobnph.local` | `Demo@123` |
 
-Bạn cũng có thể tự đăng ký tài khoản mới; email xác minh được gửi thật.
+Tài khoản dùng thử không sửa được trang công ty, ảnh đại diện và không viết được đánh giá, để nội dung công khai không bị người lạ thay đổi. Muốn dùng đầy đủ, bạn tự đăng ký tài khoản mới; email xác minh được gửi thật.
 
 > Dự án cuối khóa Fullstack F8 của **Nguyễn Phú Huy**, lấy cảm hứng từ TopCV. Không liên quan và không đại diện cho TopCV.
 
