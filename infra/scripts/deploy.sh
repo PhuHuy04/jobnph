@@ -9,7 +9,7 @@
 #   API_IMAGE, WEB_IMAGE, DOMAIN   (bắt buộc)
 #   SMTP_USER, SMTP_PASS           (Gmail gửi mail; thiếu thì web vẫn chạy nhưng không gửi được mail)
 #   GHCR_USER, GHCR_TOKEN          (đăng nhập GHCR để kéo image)
-#   APP_DIR (mặc định /opt/jobnph), SKIP_CERT=1, SKIP_SYSTEM=1 (dùng khi chạy thử trên CI)
+#   APP_DIR (mặc định /opt/jobnph), SKIP_CERT=1, SKIP_SYSTEM=1, PULL_POLICY=missing (dùng khi chạy thử trên CI)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -140,7 +140,7 @@ main() {
   fi
 
   log "Kéo image: $API_IMAGE, $WEB_IMAGE"
-  dc pull --quiet
+  dc pull --quiet --policy "${PULL_POLICY:-always}"
 
   log "Khởi động Postgres…"
   dc up -d --wait postgres

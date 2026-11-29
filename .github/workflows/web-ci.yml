@@ -7,11 +7,14 @@ on:
   push:
     branches: [main]
     paths: ['apps/web/**', 'apps/api/**', 'package-lock.json', '.github/workflows/web-ci.yml']
+  # deploy.yml gọi lại workflow này làm cổng kiểm tra trước khi build/triển khai.
+  workflow_call:
   pull_request:
     paths: ['apps/web/**', 'apps/api/**', 'package-lock.json', '.github/workflows/web-ci.yml']
 
 concurrency:
-  group: web-ci-${{ github.ref }}
+  # Có github.workflow để lần chạy riêng và lần được deploy.yml gọi không hủy lẫn nhau.
+  group: web-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

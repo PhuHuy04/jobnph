@@ -13,7 +13,8 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 : "${API_IMAGE:?}" "${WEB_IMAGE:?}"
 APP_DIR=$(mktemp -d)
 export APP_DIR API_IMAGE WEB_IMAGE
-export DOMAIN=localhost SKIP_CERT=1 SKIP_SYSTEM=1
+# PULL_POLICY=missing: image vừa build chỉ có trên runner (PR không đẩy lên GHCR).
+export DOMAIN=localhost SKIP_CERT=1 SKIP_SYSTEM=1 PULL_POLICY=missing
 export SMTP_USER=ci@example.com SMTP_PASS='ci smtp secret value'
 cp -r "$REPO/infra" "$APP_DIR/"
 # shellcheck source=/dev/null
