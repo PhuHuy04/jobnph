@@ -4,6 +4,7 @@ import type { JobCard as JobCardData } from '@/api/schemas/jobs';
 import { Badge } from '@/components/ui/badge';
 import { dueLabel, formatSalary } from '@/lib/format';
 import { CompanyLogo } from './company-logo';
+import { JobHoverPreview } from './job-hover-preview';
 import { SaveJobButton } from './save-job-button';
 
 /** Thẻ việc làm: lương, địa điểm, hạn nộp hiện rõ (bố cục quen thuộc của trang tuyển dụng). */
@@ -18,9 +19,11 @@ export function JobCard({ job }: { job: JobCardData }) {
         <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="min-w-0">
             <h3 id={titleId} className="font-semibold text-slate-900">
-              <Link to={`/viec-lam/${job.slug}`} className="line-clamp-2 hover:text-brand-700">
-                {job.title}
-              </Link>
+              <JobHoverPreview job={job}>
+                <Link to={`/viec-lam/${job.slug}`} className="line-clamp-2 hover:text-brand-700">
+                  {job.title}
+                </Link>
+              </JobHoverPreview>
             </h3>
             <Link to={`/cong-ty/${job.company.slug}`} className="mt-0.5 block truncate text-sm text-slate-600 hover:underline">
               {job.company.name}

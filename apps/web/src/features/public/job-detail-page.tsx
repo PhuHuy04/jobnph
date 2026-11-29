@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Briefcase, Building2, CalendarClock, ExternalLink, GraduationCap, MapPin, Users, Wallet } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { getJob, getRelatedJobs } from '@/api/endpoints/jobs';
 import { apiStatus } from '@/api/errors';
 import { qk } from '@/api/query-keys';
@@ -51,7 +51,7 @@ export function JobDetailPage() {
               </p>
             )}
             <div className="mt-5 flex gap-2">
-              <ApplyButton job={j} className="flex-1" />
+              <ApplyButton job={j} className="flex-1" autoOpen />
               <SaveJobButton jobId={j.id} withLabel />
             </div>
           </Card>
@@ -129,12 +129,36 @@ export function JobDetailPage() {
  * Nút ứng tuyển theo vai trò: khách → đăng nhập; ứng viên đã nộp → "Đã ứng tuyển" (khóa);
  * ứng viên chưa nộp → mở hộp thoại; NTD/Admin → ẩn.
  */
-function ApplyButton({ job, className }: { job: { id: number; title: string }; className?: string }) {
+function ApplyButton({ job, className, autoOpen }: { job: { id: number; title: string }; className?: string; autoOpen?: boolean }) {
   const { status, user } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const [sp, setSp] = useSearchParams();
   const applied = useAppliedIds();
   const [open, setOpen] = useState(false);
+  const wantsApply = !!autoOpen && sp.get('ung-tuyen') === '1';
+
+  // Đến từ nút "Ứng tuyển" của thẻ xem nhanh (?ung-tuyen=1): ứng viên chưa nộp → mở sẵn hộp thoại;
+  // khách → đi đăng nhập rồi quay lại đúng chỗ này; trường hợp khác → bỏ tham số.
+  const eligible = status === 'authenticated' && user?.role === 'CANDIDATE' && !applied.isPending && !applied.data?.has(job.id);
+  const dialogOpen = open || (wantsApply && eligible);
+  const dropParam = () => {
+    const next = new URLSearchParams(sp);
+    next.delete('ung-tuyen');
+    setSp(next, { replace: true });
+  };
+  useEffect(() => {
+    if (!wantsApply || status === 'unknown') return;
+    if (status !== 'authenticated') {
+      navigate(`/dang-nhap?redirect=${encodeURIComponent(`${location.pathname}?ung-tuyen=1`)}`, { replace: true });
+    } else if (!applied.isPending && !eligible) {
+      dropParam();
+    }
+  });
+  const onDialogChange = (o: boolean) => {
+    setOpen(o);
+    if (!o && wantsApply) dropParam();
+  };
 
   if (status === 'authenticated' && user?.role !== 'CANDIDATE') return null;
   if (status !== 'authenticated') {
@@ -152,7 +176,7 @@ function ApplyButton({ job, className }: { job: { id: number; title: string }; c
       <Button variant="accent" size="lg" className={className} loading={applied.isPending} onClick={() => setOpen(true)}>
         Ứng tuyển ngay
       </Button>
-      {open && <ApplyDialog job={job} open={open} onOpenChange={setOpen} />}
+      {dialogOpen && <ApplyDialog job={job} open={dialogOpen} onOpenChange={onDialogChange} />}
     </>
   );
 }
