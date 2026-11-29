@@ -2,7 +2,7 @@
 # Triển khai JobNPH lên VM. GitHub Actions gọi script này qua SSH sau mỗi lần merge vào main.
 # Chạy lại bao nhiêu lần cũng an toàn (idempotent):
 #   - chưa có Docker → cài; chưa có .env → sinh bí mật; đã có → GIỮ NGUYÊN
-#   - seed dữ liệu demo CHỈ lần đầu; luôn đặt mật khẩu admin theo .env
+#   - seed dữ liệu demo CHỈ lần đầu; ảnh minh họa demo + mật khẩu admin thì chạy mỗi lần (idempotent)
 #   - cài/cập nhật site jobnph vào cổng vào chung (Caddy của repo nph-server lo HTTPS)
 #
 # Cần có cổng vào chung trên VM TRƯỚC (một lần):
@@ -203,6 +203,9 @@ main() {
   else
     log "Đã seed demo trước đó — bỏ qua (giữ dữ liệu người dùng thật)"
   fi
+  log "Ảnh minh họa cho dữ liệu demo (chỉ vẽ ảnh còn thiếu)…"
+  dc run --rm --no-deps api node dist/database/seeds/run-seed.js images
+
   log "Đặt mật khẩu admin theo .env…"
   dc run --rm --no-deps api node dist/database/seeds/run-seed.js admin
 
