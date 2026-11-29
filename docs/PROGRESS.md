@@ -76,7 +76,7 @@
 | 5 | Workflow `deploy.yml` (test → build → chạy thử → deploy → kiểm tra → báo cáo) | ✅ | smoke 8 nhóm kiểm tra đạt ngay lần đầu |
 | 6 | Playwright kiểm tra web thật sau deploy | ✅ | 5 ca |
 | 7 | Deploy thật lên https://jobnph.click | ⏭️ | chạy khi merge PR #4 |
-| 8 | Tài liệu 14–17, `VAN-HANH.md`, rà soát cuối | 🔄 | |
+| 8 | Tài liệu 14–17, `VAN-HANH.md`, rà soát cuối | ✅ | CI xanh toàn bộ (smoke 10 nhóm kiểm tra) |
 
 ---
 
@@ -163,7 +163,8 @@
   - Thêm 2 lỗi reviewer nêu được thử tái hiện bằng test nhưng không xảy ra thật: đóng hộp thoại kéo thả khi đang lưu; mô tả rất dài trong PDF. Giữ test làm bảo vệ.
 
 ## 🔄 Đang làm
-- **KH4:** rà soát cuối, rồi Huy merge PR #4 → GitHub Actions deploy thật lên https://jobnph.click.
+- **KH4:** chờ Huy merge PR #4 → GitHub Actions deploy thật lên https://jobnph.click.
+- **Rà soát cuối KH4:** reviewer độc lập tìm ra 1 lỗi nghiêm trọng: lệnh xin chứng chỉ bị entrypoint của certbot nuốt mất tham số, nên lần deploy đầu sẽ treo và web không có HTTPS. CI không thấy vì bỏ qua bước chứng chỉ. Đã sửa, kèm test đỏ trước/xanh sau. Sửa thêm: log lỗi của container không còn đăng lên bình luận công khai; apt chờ khóa dpkg. Tự phát hiện thêm 1 lỗi: Task 1 làm hỏng E2E "quên mật khẩu" của tài khoản demo, giờ chỉ production mới chặn mail `.local`.
 
 ## ⏭️ Tiếp theo
 - Sau khi web chạy thật: Huy luyện `docs/learn/17-cau-hoi-bao-ve.md`, thử toàn bộ luồng trên web thật.
