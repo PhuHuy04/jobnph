@@ -137,7 +137,7 @@ function BuilderForm({ id, initial }: { id: number | null; initial: PageForm }) 
       />
       <FormError message={save.isError ? getErrorMessage(save.error) : null} />
       {Object.keys(errors).length > 0 && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Vui lòng kiểm tra lại các ô báo lỗi bên dưới.</p>}
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">
           <PersonalSection form={form as never} />
           <ListSection form={form as never} name="cv.experiences" title="Kinh nghiệm làm việc" addLabel="Thêm kinh nghiệm" max={15} item={(b) => <ExperienceFields form={form as never} base={b} />} />

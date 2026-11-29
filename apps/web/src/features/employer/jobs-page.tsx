@@ -84,7 +84,7 @@ export function EmployerJobsPage() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="table-stack w-full min-w-[760px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Tin tuyển dụng</th>
@@ -105,11 +105,11 @@ export function EmployerJobsPage() {
                         <p className="text-xs text-slate-500">{formatSalary(j)}</p>
                         {j.status === 'REJECTED' && j.rejectReason && <p className="text-xs text-red-600">Lý do: {j.rejectReason}</p>}
                       </td>
-                      <td className="px-4 py-3"><JobStatusBadge status={j.status} /></td>
-                      <td className="px-4 py-3 text-right">{j.applicationCount}</td>
-                      <td className="px-4 py-3 text-right">{j.viewCount.toLocaleString('vi-VN')}</td>
-                      <td className="px-4 py-3">{j.dueDate ? formatDate(j.dueDate) : '—'}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Trạng thái" className="px-4 py-3"><JobStatusBadge status={j.status} /></td>
+                      <td data-label="Hồ sơ" className="px-4 py-3 text-right">{j.applicationCount}</td>
+                      <td data-label="Lượt xem" className="px-4 py-3 text-right">{j.viewCount.toLocaleString('vi-VN')}</td>
+                      <td data-label="Hạn nộp" className="px-4 py-3">{j.dueDate ? formatDate(j.dueDate) : '—'}</td>
+                      <td data-label="Thao tác" className="px-4 py-3">
                         <div className="flex justify-end gap-1">
                           {a.includes('viewApplicants') && (
                             <Link to={`/nha-tuyen-dung/tin-tuyen-dung/${j.id}/ung-vien`} className={buttonVariants({ size: 'icon', variant: 'ghost' })} aria-label={`Ứng viên của ${j.title}`} title="Ứng viên">

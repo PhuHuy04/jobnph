@@ -38,7 +38,7 @@ export function HomePage() {
             Tìm việc làm nhanh, <span className="text-accent-400">đúng việc, đúng người</span>
           </h1>
           <p className="mt-3 text-brand-100">Hàng nghìn tin tuyển dụng mới mỗi ngày từ các công ty đã được xác minh.</p>
-          <form role="search" onSubmit={onSearch} className="mt-8 grid gap-2 rounded-2xl bg-white p-2 sm:grid-cols-[1fr_220px_auto]">
+          <form role="search" onSubmit={onSearch} className="mt-8 grid grid-cols-1 gap-2 rounded-2xl bg-white p-2 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
             <Input type="search" aria-label="Từ khóa" placeholder="Vị trí tuyển dụng, kỹ năng…" value={q} onChange={(e) => setQ(e.target.value)} className="h-12 border-0 text-base" />
             <LocationSelect withWard={false} provinceId={provinceId} idPrefix="home" onChange={(v) => setProvinceId(v.provinceId)} />
             <Button type="submit" variant="accent" size="lg">
@@ -58,7 +58,7 @@ export function HomePage() {
           ) : latest.data.items.length === 0 ? (
             <EmptyState title="Chưa có tin tuyển dụng" />
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {latest.data.items.map((j) => <JobCard key={j.id} job={j} />)}
             </div>
           )}
@@ -84,7 +84,7 @@ export function HomePage() {
           ) : companies.isError ? (
             <ErrorState error={companies.error} onRetry={() => companies.refetch()} />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {companies.data.items.map((c) => <CompanyCard key={c.id} company={c} />)}
             </div>
           )}

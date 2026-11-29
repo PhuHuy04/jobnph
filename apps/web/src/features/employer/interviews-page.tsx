@@ -45,7 +45,7 @@ export function EmployerInterviewsPage() {
             <Card className="divide-y divide-slate-100 p-0">
               {items.map((it) => (
                 <div key={it.id} className={`flex flex-wrap items-center gap-3 px-4 py-3 text-sm ${it.status === 'CANCELLED' ? 'opacity-60' : ''}`}>
-                  <span className="inline-flex w-24 items-center gap-1 font-semibold text-slate-900">
+                  <span className="inline-flex w-16 shrink-0 items-center gap-1 self-start font-semibold text-slate-900 sm:w-24 sm:self-center">
                     <CalendarClock className="size-4 text-brand-600" aria-hidden="true" />
                     {formatVnTime(it.scheduledAt)}
                   </span>
@@ -55,8 +55,10 @@ export function EmployerInterviewsPage() {
                     </Link>
                     <p className="truncate text-xs text-slate-500">{it.job.title} · {it.durationMinutes} phút</p>
                   </div>
-                  <Badge tone={it.mode === 'ONLINE' ? 'purple' : 'brand'}>{INTERVIEW_MODE_LABEL[it.mode]}</Badge>
-                  {it.status === 'CANCELLED' && <Badge tone="red">Đã hủy</Badge>}
+                  <div className="flex basis-full gap-1 pl-[4.75rem] sm:basis-auto sm:pl-0">
+                    <Badge tone={it.mode === 'ONLINE' ? 'purple' : 'brand'}>{INTERVIEW_MODE_LABEL[it.mode]}</Badge>
+                    {it.status === 'CANCELLED' && <Badge tone="red">Đã hủy</Badge>}
+                  </div>
                 </div>
               ))}
             </Card>

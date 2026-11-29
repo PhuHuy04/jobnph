@@ -119,7 +119,7 @@ Muốn thử hiệu năng: `npm run seed:big -w apps/api` (10.000 công ty, 1.00
 | `npm run test:e2e -w apps/api` | E2E API với PostgreSQL thật (DB `jobnph_test`) |
 | `npm test -w apps/web` | Unit frontend |
 | `npm run test:contract -w apps/web` | Kiểu dữ liệu frontend khớp API thật (cần API đang chạy) |
-| `npm run e2e -w apps/web` | Playwright: các luồng chính trên trình duyệt thật |
+| `npm run e2e -w apps/web` | Playwright: các luồng chính trên trình duyệt thật, và giao diện điện thoại (khổ 360px) không bị tràn ngang |
 | `npm run lint -w apps/api`, `npm run lint -w apps/web`, `npm run typecheck -w apps/web` | Kiểm tra code |
 
 ## Cấu trúc thư mục

@@ -27,9 +27,20 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /mobile-.*\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         // LANG UTF-8: máy chạy locale "C" khiến Chrome đổi tên file tải về có dấu (CV Kế toán.pdf) thành "download"
+        launchOptions: { ...(executablePath ? { executablePath } : {}), env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } },
+      },
+    },
+    {
+      // Giao diện điện thoại: Chrome giả lập màn hình cảm ứng 360px (Android nhỏ phổ biến)
+      name: 'mobile',
+      testMatch: /mobile-.*\.spec\.ts/,
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 360, height: 780 },
         launchOptions: { ...(executablePath ? { executablePath } : {}), env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } },
       },
     },

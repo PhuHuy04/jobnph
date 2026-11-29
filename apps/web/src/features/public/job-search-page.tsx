@@ -51,7 +51,7 @@ export function JobSearchPage() {
         </Button>
       </form>
 
-      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside>
           <JobFiltersPanel filters={filters} onChange={update} onReset={() => { setKeyword(''); setSp(new URLSearchParams()); }} />
         </aside>

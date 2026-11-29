@@ -11,7 +11,7 @@ export function AddressesEditor({ value, onChange, errors, disabled }: { value: 
   return (
     <div className="space-y-2">
       {value.map((a, i) => (
-        <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 md:grid-cols-[1fr_1fr_auto]">
+        <div key={i} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <LocationSelect idPrefix={`addr-${i}`} provinceId={a.provinceId} wardId={a.wardId} onChange={(v) => set(i, v)} />
           <Input aria-label={`Địa chỉ chi tiết ${i + 1}`} placeholder="Số nhà, tên đường, tòa nhà" value={a.addressDetail} disabled={disabled} onChange={(e) => set(i, { addressDetail: e.target.value })} />
           <Button size="icon" variant="ghost" className="text-red-600" disabled={disabled || value.length <= 1} aria-label={`Xóa địa chỉ ${i + 1}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>

@@ -66,7 +66,7 @@ export function JobForm({ mode, initial, initialSkills, originalDueDate, canSubm
         <Field label="Tiêu đề tin" required error={errors.title?.message}>
           <Input placeholder="Ví dụ: Lập trình viên Backend NodeJS" maxLength={150} {...form.register('title')} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Ngành nghề" required error={errors.categoryId?.message} htmlFor="job-category">
             {/* Controlled (có value): danh sách ngành tải bất đồng bộ → React đặt lại lựa chọn khi option xuất hiện */}
             <Controller
@@ -120,7 +120,7 @@ export function JobForm({ mode, initial, initialSkills, originalDueDate, canSubm
           />
           Thỏa thuận
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Lương tối thiểu (VNĐ)" error={errors.salaryMin?.message}>
             <Input type="number" min={0} step={500000} disabled={negotiable} {...form.register('salaryMin')} />
           </Field>
@@ -153,7 +153,7 @@ export function JobForm({ mode, initial, initialSkills, originalDueDate, canSubm
         {errors.locations?.root?.message && <p role="alert" className="text-sm text-red-600">{errors.locations.root.message}</p>}
         {errors.locations?.message && <p role="alert" className="text-sm text-red-600">{errors.locations.message}</p>}
         {locations.fields.map((f, i) => (
-          <div key={f.id} className="grid gap-2 rounded-lg border border-slate-200 p-3 md:grid-cols-[1fr_1fr_auto]">
+          <div key={f.id} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <Controller
               control={form.control}
               name={`locations.${i}.provinceId`}

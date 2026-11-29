@@ -1,11 +1,13 @@
+import { useScrollHints } from '@/hooks/use-scroll-hints';
 import { cn } from '@/lib/cn';
 
 type Tab<V extends string> = { value: V; label: string; count?: number };
 
 /** Thanh tab lọc (vd theo trạng thái). Mỗi tab là 1 nút có aria-pressed. */
 export function FilterTabs<V extends string>({ tabs, value, onChange, className }: { tabs: Tab<V>[]; value: V; onChange: (v: V) => void; className?: string }) {
+  const ref = useScrollHints<HTMLDivElement>(value);
   return (
-    <div role="group" className={cn('flex gap-1 overflow-x-auto border-b border-slate-200', className)}>
+    <div ref={ref} role="group" className={cn('scroll-hints flex gap-1 overflow-x-auto border-b border-slate-200', className)}>
       {tabs.map((t) => (
         <button
           key={t.value}

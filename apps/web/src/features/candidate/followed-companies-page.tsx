@@ -25,7 +25,7 @@ export function FollowedCompaniesPage() {
         <EmptyState title="Bạn chưa theo dõi công ty nào" action={<Link to="/cong-ty" className={buttonVariants()}>Khám phá công ty</Link>} />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {q.data.items.map((c) => <CompanyCard key={c.id} company={c} />)}
           </div>
           <Pagination page={page} totalPages={q.data.meta.totalPages} onChange={setPage} />

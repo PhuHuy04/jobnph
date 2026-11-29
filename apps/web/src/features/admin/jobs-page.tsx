@@ -42,7 +42,7 @@ export function AdminJobsPage() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="table-stack w-full min-w-[720px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Tin</th>
@@ -56,10 +56,10 @@ export function AdminJobsPage() {
                 {query.data.items.map((j) => (
                   <tr key={j.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3"><Link to={`/admin/tin-tuyen-dung/${j.id}`} className="font-medium text-slate-900 hover:text-brand-700">{j.title}</Link></td>
-                    <td className="px-4 py-3 text-slate-600">{j.company.name}</td>
-                    <td className="px-4 py-3">{formatSalary(j)}</td>
-                    <td className="px-4 py-3">{j.dueDate ? formatDate(j.dueDate) : '—'}</td>
-                    <td className="px-4 py-3"><JobStatusBadge status={j.status} /></td>
+                    <td data-label="Công ty" className="px-4 py-3 text-slate-600">{j.company.name}</td>
+                    <td data-label="Lương" className="px-4 py-3">{formatSalary(j)}</td>
+                    <td data-label="Hạn nộp" className="px-4 py-3">{j.dueDate ? formatDate(j.dueDate) : '—'}</td>
+                    <td data-label="Trạng thái" className="px-4 py-3"><JobStatusBadge status={j.status} /></td>
                   </tr>
                 ))}
               </tbody>

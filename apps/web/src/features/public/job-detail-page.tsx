@@ -36,17 +36,17 @@ export function JobDetailPage() {
   const j = job.data;
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <Card>
-            <h1 className="text-2xl font-bold text-slate-900">{j.title}</h1>
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <h1 className="text-xl font-bold text-slate-900 [overflow-wrap:anywhere] sm:text-2xl">{j.title}</h1>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Info icon={<Wallet />} label="Mức lương" value={formatSalary(j)} highlight />
               <Info icon={<MapPin />} label="Địa điểm" value={[...new Set(j.locations.map((l) => l.provinceName))].join(', ')} />
               <Info icon={<Briefcase />} label="Kinh nghiệm" value={j.experienceMin ? `${j.experienceMin} năm` : 'Không yêu cầu'} />
             </div>
             {j.dueDate && (
-              <p className="mt-4 flex items-center gap-2 text-sm text-slate-600">
+              <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-slate-600">
                 <CalendarClock className="size-4" aria-hidden="true" /> Hạn nộp hồ sơ: {formatDate(j.dueDate)} · <Badge tone="brand">{dueLabel(j.dueDate)}</Badge>
               </p>
             )}
@@ -91,7 +91,7 @@ export function JobDetailPage() {
           <Card>
             <div className="flex items-center gap-3">
               <CompanyLogo name={j.company.name} url={j.company.logoUrl} className="size-16" />
-              <Link to={`/cong-ty/${j.company.slug}`} className="font-semibold text-slate-900 hover:text-brand-700">{j.company.name}</Link>
+              <Link to={`/cong-ty/${j.company.slug}`} className="min-w-0 font-semibold text-slate-900 hover:text-brand-700">{j.company.name}</Link>
             </div>
             <dl className="mt-4 space-y-2 text-sm">
               {j.company.size && <Row icon={<Users />} label="Quy mô">{labels.companySize[j.company.size]}</Row>}
@@ -159,9 +159,9 @@ function ApplyButton({ job, className }: { job: { id: number; title: string }; c
 
 function Info({ icon, label, value, highlight }: { icon: ReactNode; label: string; value: string; highlight?: boolean }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 [&>svg]:size-5" aria-hidden="true">{icon}</span>
-      <div>
+      <div className="min-w-0">
         <p className="text-xs text-slate-500">{label}</p>
         <p className={highlight ? 'font-semibold text-accent-600' : 'font-medium text-slate-800'}>{value}</p>
       </div>
@@ -182,8 +182,8 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
   return (
     <div className="flex gap-2">
       <span className="mt-0.5 text-slate-400 [&>svg]:size-4" aria-hidden="true">{icon}</span>
-      <dt className="w-32 shrink-0 text-slate-500">{label}</dt>
-      <dd className="min-w-0 text-slate-800">{children}</dd>
+      <dt className="w-28 shrink-0 text-slate-500 sm:w-32">{label}</dt>
+      <dd className="min-w-0 text-slate-800 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }

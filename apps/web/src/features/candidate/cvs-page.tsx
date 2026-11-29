@@ -144,7 +144,7 @@ function UploadForm({ disabled, onUploaded }: { disabled: boolean; onUploaded: (
 
   return (
     <Card>
-      <form noValidate onSubmit={onSubmit} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-start">
+      <form noValidate onSubmit={onSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-start">
         <Field label="Tên CV" error={error.title}>
           <Input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder="Ví dụ: CV Kế toán 2026" disabled={disabled} />
         </Field>

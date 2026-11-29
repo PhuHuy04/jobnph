@@ -79,11 +79,11 @@ export function EmployerApplicationDetailPage() {
   return (
     <div>
       {back(a.job.id)}
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h1 className="text-xl font-bold text-slate-900">{c.fullName}</h1>
                 <p className="text-sm text-slate-600">{c.headline}</p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -92,9 +92,9 @@ export function EmployerApplicationDetailPage() {
               </div>
               <ApplicationStatusBadge status={a.status} />
             </div>
-            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-              <Info label="Email"><a href={`mailto:${c.email}`} className="inline-flex items-center gap-1 text-brand-700"><Mail className="size-3.5" />{c.email}</a></Info>
-              {c.phone && <Info label="Điện thoại"><a href={`tel:${c.phone}`} className="inline-flex items-center gap-1 text-brand-700"><Phone className="size-3.5" />{c.phone}</a></Info>}
+            <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+              <Info label="Email"><a href={`mailto:${c.email}`} className="inline-flex max-w-full items-center gap-1 text-brand-700"><Mail className="size-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{c.email}</span></a></Info>
+              {c.phone && <Info label="Điện thoại"><a href={`tel:${c.phone}`} className="inline-flex items-center gap-1 text-brand-700"><Phone className="size-3.5 shrink-0" />{c.phone}</a></Info>}
               {c.gender && <Info label="Giới tính">{labels.gender[c.gender]}</Info>}
               {c.dob && <Info label="Ngày sinh">{formatDate(c.dob)}</Info>}
               {c.yearsExp != null && <Info label="Kinh nghiệm">{c.yearsExp} năm</Info>}
@@ -191,8 +191,8 @@ export function EmployerApplicationDetailPage() {
 function Info({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-2">
-      <dt className="w-32 shrink-0 text-slate-500">{label}</dt>
-      <dd className="min-w-0 text-slate-800">{children}</dd>
+      <dt className="w-28 shrink-0 text-slate-500 sm:w-32">{label}</dt>
+      <dd className="min-w-0 text-slate-800 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }

@@ -72,7 +72,7 @@ function InterviewForm({ applicationId, interview, onDone }: { applicationId: nu
   return (
     <form noValidate className="space-y-4" onSubmit={form.handleSubmit((v) => mutation.mutate(v))}>
       <FormError message={mutation.isError ? getErrorMessage(mutation.error) : null} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Thời gian (giờ Việt Nam)" required error={errors.scheduledAt?.message}>
           <Input type="datetime-local" step={60} {...form.register('scheduledAt')} />
         </Field>

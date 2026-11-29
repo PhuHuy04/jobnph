@@ -24,7 +24,7 @@ export function CompanyForm({ initial, disabled, extra, footer, onSubmit }: Prop
   return (
     <form noValidate className="space-y-4" onSubmit={form.handleSubmit((v) => onSubmit(v, dirtyFields))}>
       <fieldset disabled={disabled} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Tên công ty" required error={errors.name?.message}>
             <Input {...form.register('name')} />
           </Field>

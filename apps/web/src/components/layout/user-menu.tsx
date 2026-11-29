@@ -29,7 +29,7 @@ export function UserMenu() {
       <DM.Trigger className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-slate-100" aria-label="Tài khoản">
         <span className="flex size-8 items-center justify-center rounded-full bg-brand-700 text-sm font-semibold text-white">{initial}</span>
         <span className="hidden max-w-36 truncate text-sm font-medium sm:block">{user.fullName}</span>
-        <ChevronDown className="size-4 text-slate-500" aria-hidden="true" />
+        <ChevronDown className="hidden size-4 text-slate-500 sm:block" aria-hidden="true" />
       </DM.Trigger>
       <DM.Portal>
         <DM.Content align="end" sideOffset={8} className="z-50 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">

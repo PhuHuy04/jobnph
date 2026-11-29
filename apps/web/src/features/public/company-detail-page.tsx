@@ -39,13 +39,13 @@ export function CompanyDetailPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="h-40 bg-gradient-to-r from-brand-800 to-brand-600 sm:h-52">
+        <div className="h-28 bg-gradient-to-r from-brand-800 to-brand-600 sm:h-52">
           {c.coverUrl && <img src={c.coverUrl} alt="" className="size-full object-cover" />}
         </div>
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end">
-          <CompanyLogo name={c.name} url={c.logoUrl} className="-mt-14 size-24 border-4 border-white shadow" />
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-slate-900">{c.name}</h1>
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:gap-4 sm:p-5">
+          <CompanyLogo name={c.name} url={c.logoUrl} className="-mt-12 size-20 border-4 border-white shadow sm:-mt-14 sm:size-24" />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{c.name}</h1>
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
               {c.ratingCount > 0 && (
                 <span className="flex items-center gap-1"><Stars value={c.ratingAvg} /> {c.ratingAvg.toFixed(1)} ({c.ratingCount} đánh giá)</span>
@@ -53,8 +53,8 @@ export function CompanyDetailPage() {
               <span>{c.followerCount.toLocaleString('vi-VN')} người theo dõi</span>
               {c.size && <span className="flex items-center gap-1"><Users className="size-4" />{labels.companySize[c.size]}</span>}
               {c.website && (
-                <a href={c.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-brand-700 hover:underline">
-                  <ExternalLink className="size-4" />{c.website.replace(/^https?:\/\//, '')}
+                <a href={c.website} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-1 text-brand-700 hover:underline">
+                  <ExternalLink className="size-4 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{c.website.replace(/^https?:\/\//, '')}</span>
                 </a>
               )}
             </div>
@@ -63,7 +63,7 @@ export function CompanyDetailPage() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <Card>
             <h2 className="mb-2 text-lg font-semibold text-slate-900">Giới thiệu công ty</h2>
