@@ -87,3 +87,19 @@
   }
   .table-stack td:empty, .table-stack td[data-empty] { display: none; }
 }
+
+/* Hiện mượt cho thẻ nổi (xem nhanh tin) */
+@keyframes pop-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.pop-in { animation: pop-in 140ms ease-out; }
+
+/* Thanh thông báo: tin mới trượt lên */
+@keyframes ticker-in { from { opacity: 0; transform: translateY(70%); } to { opacity: 1; transform: none; } }
+.ticker-in { animation: ticker-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Banner trang chủ: đổi slide mờ dần */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: fade-in 500ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in, .ticker-in, .fade-in { animation: none; }
+}

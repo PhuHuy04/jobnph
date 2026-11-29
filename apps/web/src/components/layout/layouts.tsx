@@ -3,6 +3,7 @@ import type { UserRole } from '@/api/schemas/enums';
 import { useScrollHints } from '@/hooks/use-scroll-hints';
 import { cn } from '@/lib/cn';
 import { labels } from '@/lib/labels';
+import { AnnouncementBar } from './announcement-bar';
 import { navFor } from './nav-items';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
@@ -13,6 +14,7 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col">
       <ScrollRestoration />
+      <AnnouncementBar />
       <SiteHeader />
       <VerifyEmailBanner />
       <main className="flex-1">
