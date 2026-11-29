@@ -133,6 +133,10 @@ jobnph/
 └── .github/         CI và workflow deploy
 ```
 
+## Quy trình phát triển
+
+Mọi thay đổi đi qua Pull Request, CI và người duyệt trước khi lên production. Chi tiết: [CONTRIBUTING.md](CONTRIBUTING.md). Lịch sử phiên bản: [CHANGELOG.md](CHANGELOG.md).
+
 ## Giấy phép
 
 Dự án học tập cá nhân. "TopCV" là thương hiệu của chủ sở hữu tương ứng.
