@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { DemoReadonly } from '../../common/decorators/demo-readonly.decorator.js';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RequireVerifiedEmail, Roles } from '../../common/decorators/roles.decorator.js';
@@ -27,12 +28,14 @@ export class ReviewsController {
 
   @Roles(UserRole.CANDIDATE)
   @RequireVerifiedEmail()
+  @DemoReadonly()
   @Post('companies/:id/reviews')
   create(@CurrentUser() u: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: CreateReviewDto) {
     return this.service.create(u.id, id, dto);
   }
 
   @Roles(UserRole.CANDIDATE)
+  @DemoReadonly()
   @Patch('reviews/:id')
   update(@CurrentUser() u: AuthUser, @Param('id', ParseIntPipe) id: number, @Body() dto: UpdateReviewDto) {
     return this.service.update(u.id, id, dto);

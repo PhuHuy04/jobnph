@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, UploadedFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { DemoReadonly } from '../../common/decorators/demo-readonly.decorator.js';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RequireVerifiedEmail, Roles } from '../../common/decorators/roles.decorator.js';
@@ -38,6 +39,7 @@ export class CompaniesController {
 
   @ApiBearerAuth()
   @Roles(UserRole.EMPLOYER)
+  @DemoReadonly()
   @Patch('mine')
   update(@CurrentUser() u: AuthUser, @Body() dto: UpdateCompanyDto) {
     return this.service.update(u.id, dto);
@@ -45,6 +47,7 @@ export class CompaniesController {
 
   @ApiBearerAuth()
   @Roles(UserRole.EMPLOYER)
+  @DemoReadonly()
   @Put('mine/addresses')
   addresses(@CurrentUser() u: AuthUser, @Body() dto: AddressesDto) {
     return this.service.setAddresses(u.id, dto.addresses);
@@ -52,6 +55,7 @@ export class CompaniesController {
 
   @ApiBearerAuth()
   @Roles(UserRole.EMPLOYER)
+  @DemoReadonly()
   @Post('mine/logo')
   @HttpCode(200)
   @SingleFileUpload()
@@ -61,6 +65,7 @@ export class CompaniesController {
 
   @ApiBearerAuth()
   @Roles(UserRole.EMPLOYER)
+  @DemoReadonly()
   @Post('mine/cover')
   @HttpCode(200)
   @SingleFileUpload()
