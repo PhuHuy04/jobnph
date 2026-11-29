@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 
 /**
- * Cột chung cho mọi bảng nghiệp vụ — giữ quy ước của thầy:
+ * Cột chung cho mọi bảng nghiệp vụ — theo quy ước của dữ liệu mẫu khóa học:
  * created_at/by, modified_at/by, deleted_at/by (xóa mềm).
  * `deletedAt` dùng @DeleteDateColumn → find() tự bỏ qua bản ghi đã xóa mềm.
  */

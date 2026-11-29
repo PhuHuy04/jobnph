@@ -8,7 +8,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  *   pg_trgm (tìm gần đúng theo trigram).
  * - Hàm immutable_unaccent: unaccent() mặc định là STABLE nên không dùng được trong index /
  *   cột GENERATED. Bọc lại thành IMMUTABLE (an toàn vì từ điển unaccent không đổi lúc chạy).
- * - Bảng tỉnh/thành và phường/xã (34 tỉnh sau sáp nhập 2025) — dữ liệu lấy từ file của thầy.
+ * - Bảng tỉnh/thành và phường/xã (34 tỉnh sau sáp nhập 2025) — dữ liệu lấy từ bộ dữ liệu mẫu của khóa học.
  */
 export class InitExtensionsAndLocations1732770000000 implements MigrationInterface {
   name = 'InitExtensionsAndLocations1732770000000';

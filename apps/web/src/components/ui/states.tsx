@@ -4,7 +4,7 @@ import { getErrorMessage } from '@/api/errors';
 import { Button } from './button';
 import { Skeleton } from './skeleton';
 
-/** 3 trạng thái bắt buộc của mọi danh sách (spec §10): đang tải / rỗng / lỗi. */
+/** 3 trạng thái bắt buộc của mọi danh sách: đang tải / rỗng / lỗi. */
 export function LoadingState({ rows = 3, label = 'Đang tải…' }: { rows?: number; label?: string }) {
   return (
     <div role="status" aria-live="polite" className="space-y-3">

@@ -1,6 +1,6 @@
 # JobNPH API (NestJS)
 
-Xem hướng dẫn chạy ở `README.md` gốc của repo và tài liệu học trong `docs/learn/`.
+Xem hướng dẫn chạy ở `README.md` gốc của repo và thiết kế trong `docs/kien-truc.md`.
 
 | Lệnh | Ý nghĩa |
 |---|---|

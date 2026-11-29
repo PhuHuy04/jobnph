@@ -8,7 +8,7 @@ export const PageMeta = z.object({
 });
 export type PageMeta = z.infer<typeof PageMeta>;
 
-/** Danh sách có phân trang: `{ items, meta }` (quy ước API §9). */
+/** Danh sách có phân trang: `{ items, meta }` (quy ước chung của API). */
 export const paginated = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item), meta: PageMeta });
 export type Paginated<T> = { items: T[]; meta: PageMeta };
 

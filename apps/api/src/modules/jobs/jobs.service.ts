@@ -364,7 +364,7 @@ export class JobsService {
     return { ...(await this.detail(j)), applicationCount: counts.get(j.id) ?? 0 };
   }
 
-  /** Số hồ sơ theo tin (bảng applications tạo ở Task 9). */
+  /** Số hồ sơ theo tin (đếm từ bảng applications). */
   async applicationCounts(ids: number[]): Promise<Map<number, number>> {
     const map = new Map<number, number>();
     if (!ids.length) return map;

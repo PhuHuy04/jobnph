@@ -82,7 +82,7 @@ ensure_env() {
     (
       umask 077
       cat > "$ENV_FILE" <<ENV
-# Sinh tự động bởi deploy.sh — KHÔNG commit, KHÔNG chia sẻ. Xem docs/VAN-HANH.md
+# Sinh tự động bởi deploy.sh — KHÔNG commit, KHÔNG chia sẻ.
 NODE_ENV=production
 PORT=3000
 POSTGRES_USER=jobnph

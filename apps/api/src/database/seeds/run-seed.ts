@@ -1,7 +1,7 @@
 /**
  * Lệnh seed:
  *   npm run seed:demo   — dữ liệu demo (~1 phút), chạy lại được nhiều lần
- *   npm run seed:big    — dữ liệu lớn như file của thầy (10k công ty, 1 triệu ứng viên, vài phút)
+ *   npm run seed:big    — dữ liệu lớn như bộ dữ liệu mẫu (10k công ty, 1 triệu ứng viên, vài phút)
  *   npm run seed:admin  — chỉ tạo/cập nhật tài khoản admin từ ADMIN_EMAIL / ADMIN_PASSWORD (production)
  */
 import bcrypt from 'bcrypt';

@@ -98,7 +98,7 @@ describe('Hẹn phỏng vấn (e2e)', () => {
     expect((await schedule(id, { mode: 'PHONE' })).status).toBe(400);
   });
 
-  it('NTD công ty khác → 403 (giống xem hồ sơ ở KH1); ứng viên gọi → 403', async () => {
+  it('NTD công ty khác → 403 (giống quyền xem hồ sơ); ứng viên gọi → 403', async () => {
     const { c, id } = await applicationAt('SHORTLISTED');
     expect((await schedule(id, {}, emp2)).status).toBe(403);
     expect((await schedule(id, {}, c)).status).toBe(403);

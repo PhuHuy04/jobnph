@@ -8,7 +8,7 @@ import { cleanupDemo, DEMO_PASSWORD } from './demo.seed.js';
 export const BIG_MARK = -1;
 
 /**
- * Seed quy mô lớn giống file của thầy (mặc định 10.000 công ty, 1.000.000 ứng viên) để
+ * Seed quy mô lớn giống bộ dữ liệu mẫu của khóa học (mặc định 10.000 công ty, 1.000.000 ứng viên) để
  * thử hiệu năng tìm kiếm / phân trang / index. Viết bằng SQL generate_series, chạy theo lô.
  * Cần chạy seed:demo trước (dùng lại ngành nghề và file CV mẫu).
  */

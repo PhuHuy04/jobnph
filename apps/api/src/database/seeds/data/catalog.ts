@@ -1,4 +1,4 @@
-/** Dữ liệu mẫu tĩnh cho seed. Ngành cha lấy theo danh sách trong file của thầy. */
+/** Dữ liệu mẫu tĩnh cho seed. Ngành cha lấy theo danh sách trong bộ dữ liệu mẫu của khóa học. */
 export const CATEGORY_TREE: Record<string, string[]> = {
   'Công nghệ thông tin': ['Lập trình Backend', 'Lập trình Frontend', 'Kiểm thử phần mềm', 'Phân tích dữ liệu'],
   'Kế toán - Kiểm toán': ['Kế toán tổng hợp', 'Kế toán thuế', 'Kiểm toán'],

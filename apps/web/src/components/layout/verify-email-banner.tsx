@@ -5,7 +5,7 @@ import { getErrorMessage } from '@/api/errors';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth-store';
 
-/** Spec §7.1: phải xác minh email trước khi ứng tuyển / đăng tin → nhắc ngay đầu trang. */
+/** Luật nghiệp vụ: phải xác minh email trước khi ứng tuyển / đăng tin → nhắc ngay đầu trang. */
 export function VerifyEmailBanner() {
   const user = useAuthStore((s) => s.user);
   const resend = useMutation({ mutationFn: resendVerification });
