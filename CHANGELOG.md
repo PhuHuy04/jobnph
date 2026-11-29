@@ -8,6 +8,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Contributing guide, pull request template and this changelog.
+- Mobile E2E project (Playwright, 360px touch viewport) that fails on any horizontal overflow
+  across public, candidate, employer and admin pages.
+
+### Changed
+- Mobile menu now lists the signed-in role's pages (applications, CVs, jobs, moderation…).
+- Data tables (employer jobs, applicants, admin jobs and users) render as stacked cards on
+  small screens, so status and actions are visible without horizontal scrolling.
+- Dashboard section menu and filter tabs scroll horizontally with edge fades and keep the
+  active item in view; dashboard stat cards use two columns on phones.
+
+### Fixed
+- Pages scrolled sideways on phones (home, job search, job detail, company detail, applicant
+  detail) because grid columns could not shrink below long text such as company names and emails.
+- Long job titles, emails and websites now wrap instead of pushing content off-screen.
+- Applied-jobs list and interview schedule no longer squeeze titles behind status badges.
 
 ## [1.0.0] - 2026-11-29
 
