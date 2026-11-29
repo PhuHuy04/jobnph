@@ -70,7 +70,7 @@ export function ApplicantsBoard({ jobId }: { jobId: number }) {
   return (
     <>
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
-        <div className="flex gap-3 overflow-x-auto pb-3">
+        <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:snap-none sm:px-0">
           {COLUMNS.map((status, i) => (
             <Column
               key={status}
@@ -127,7 +127,7 @@ function Column({ status, count, items, loading, error, state, onMove }: ColumnP
       aria-label={label}
       data-status={status}
       className={cn(
-        'flex w-64 shrink-0 flex-col rounded-xl border-2 bg-slate-50 p-2 transition-colors',
+        'flex w-[78vw] max-w-72 shrink-0 snap-start flex-col rounded-xl border-2 sm:w-64 bg-slate-50 p-2 transition-colors',
         state === 'allowed' ? (isOver ? 'border-emerald-500 bg-emerald-50' : 'border-emerald-300') : 'border-transparent',
         state === 'blocked' && 'opacity-50',
       )}
@@ -157,7 +157,7 @@ function BoardCard({ app, onMove }: { app: ApplicantRow; onMove: (app: Applicant
       className={cn('rounded-lg border border-slate-200 bg-white p-2.5 text-sm shadow-sm', isDragging && 'relative z-10 shadow-lg ring-2 ring-brand-400')}
     >
       <div className="flex items-start gap-1.5">
-        <button type="button" className="mt-0.5 cursor-grab touch-none text-slate-400 hover:text-slate-600" aria-label={`Kéo ${app.fullName}`} {...listeners} {...attributes}>
+        <button type="button" className="-m-1 cursor-grab touch-none rounded p-1 text-slate-400 hover:text-slate-600" aria-label={`Kéo ${app.fullName}`} {...listeners} {...attributes}>
           <GripVertical className="size-4" aria-hidden="true" />
         </button>
         <div className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ function BoardCard({ app, onMove }: { app: ApplicantRow; onMove: (app: Applicant
       {next.length > 0 && (
         <Select
           aria-label={`Chuyển ${app.fullName} sang…`}
-          className="mt-2 h-8 py-0 text-xs"
+          className="mt-2 h-9 py-0 text-sm sm:h-8 sm:text-xs"
           value=""
           onChange={(e) => e.target.value && onMove(app, e.target.value as ApplicationStatus)}
         >

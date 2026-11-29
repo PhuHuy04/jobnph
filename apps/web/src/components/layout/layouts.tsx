@@ -1,5 +1,6 @@
-import { NavLink, Outlet, ScrollRestoration } from 'react-router';
+import { NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import type { UserRole } from '@/api/schemas/enums';
+import { useScrollHints } from '@/hooks/use-scroll-hints';
 import { cn } from '@/lib/cn';
 import { labels } from '@/lib/labels';
 import { navFor } from './nav-items';
@@ -24,15 +25,17 @@ export function PublicLayout() {
 
 /** Bố cục khu quản lý của từng vai trò: menu bên trái (trên mobile thành thanh cuộn ngang). */
 export function DashboardLayout({ role }: { role: UserRole }) {
+  const { pathname } = useLocation();
+  const navRef = useScrollHints<HTMLElement>(pathname);
   return (
     <div className="flex min-h-screen flex-col">
       <ScrollRestoration />
       <SiteHeader />
       <VerifyEmailBanner />
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:flex-row">
-        <aside className="lg:w-60 lg:shrink-0">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:gap-6 sm:py-6 lg:flex-row">
+        <aside className="min-w-0 lg:w-60 lg:shrink-0">
           <p className="mb-2 hidden px-3 text-xs font-semibold tracking-wide text-slate-500 uppercase lg:block">{labels.role[role]}</p>
-          <nav aria-label="Menu quản lý" className="flex gap-1 overflow-x-auto lg:flex-col">
+          <nav ref={navRef} aria-label="Menu quản lý" className="scroll-hints -mx-4 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:flex-col lg:gap-1 lg:p-0">
             {navFor(role).map((item) => (
               <NavLink
                 key={item.to}
@@ -40,8 +43,8 @@ export function DashboardLayout({ role }: { role: UserRole }) {
                 end={item.to.split('/').length === 2} // "/nha-tuyen-dung" (Tổng quan) chỉ sáng khi đúng trang đó
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap',
-                    isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-700 hover:bg-white',
+                    'flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium whitespace-nowrap lg:gap-2.5 lg:rounded-lg',
+                    isActive ? 'bg-brand-50 text-brand-700' : 'bg-white text-slate-700 ring-1 ring-slate-200 lg:bg-transparent lg:ring-0 lg:hover:bg-white',
                   )
                 }
               >

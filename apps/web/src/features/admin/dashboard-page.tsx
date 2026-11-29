@@ -28,13 +28,13 @@ export function AdminDashboardPage() {
           <Link to="/admin/cong-ty" className="font-semibold underline">{s.pending.companies} công ty</Link>,{' '}
           <Link to="/admin/tin-tuyen-dung" className="font-semibold underline">{s.pending.jobs} tin</Link>
         </section>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <StatCard label="Người dùng" value={s.totals.users} hint={`${s.totals.candidates.toLocaleString('vi-VN')} ứng viên · ${s.totals.employers.toLocaleString('vi-VN')} NTD`} icon={<Users className="size-4" />} />
           <StatCard label="Công ty" value={s.totals.companies} hint={`${s.totals.verifiedCompanies.toLocaleString('vi-VN')} đã xác minh`} icon={<Building2 className="size-4" />} />
           <StatCard label="Tin đang mở" value={s.totals.publishedJobs} icon={<Briefcase className="size-4" />} />
           <StatCard label="Hồ sơ ứng tuyển" value={s.totals.applications} icon={<FileText className="size-4" />} />
         </div>
-        <div className="grid gap-6 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <DailyLineChart title="Người dùng mới theo ngày" points={s.newUsersPerDay} unit="người dùng" emptyText="Không có người dùng mới" />
           <DailyLineChart title="Tin mới theo ngày" points={s.newJobsPerDay} unit="tin" emptyText="Không có tin mới" />
           <DailyLineChart title="Hồ sơ ứng tuyển theo ngày" points={s.applicationsPerDay} unit="hồ sơ" emptyText="Chưa có hồ sơ trong khoảng này" />

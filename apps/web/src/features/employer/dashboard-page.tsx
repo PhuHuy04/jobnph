@@ -26,14 +26,14 @@ export function EmployerDashboardPage() {
     const total = breakdown.reduce((a, x) => a + x.count, 0);
     body = (
       <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <StatCard label="Tin đang mở" value={s.openJobs} icon={<Briefcase className="size-4" />} />
           <StatCard label="Lượt xem tin" value={s.totalViews} icon={<Eye className="size-4" />} />
           <StatCard label="Tổng hồ sơ" value={total} icon={<FileText className="size-4" />} />
           <StatCard label={`Hồ sơ mới trong ${days} ngày`} value={sumCounts(s.applicationsPerDay)} icon={<TrendingUp className="size-4" />} />
         </div>
         <DailyLineChart title={`Hồ sơ ứng tuyển theo ngày (${days} ngày)`} points={s.applicationsPerDay} unit="hồ sơ" emptyText="Chưa có hồ sơ trong khoảng này" />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <BarTable
             title="Hồ sơ theo trạng thái"
             valueHeader="Số hồ sơ"

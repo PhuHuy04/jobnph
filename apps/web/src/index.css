@@ -39,3 +39,46 @@
 .rich-text h3 { @apply mt-3 mb-1 font-semibold text-slate-900; }
 .rich-text a { @apply text-brand-600 underline; }
 .rich-text strong { @apply font-semibold text-slate-900; }
+
+/* Thanh cuộn ngang (menu quản lý, tab lọc): ẩn thanh cuộn, làm mờ mép còn mục bị khuất (xem useScrollHints). */
+.scroll-hints {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scroll-hints::-webkit-scrollbar { display: none; }
+.scroll-hints[data-more-right] { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.scroll-hints[data-more-left] { mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
+.scroll-hints[data-more-left][data-more-right] {
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+
+/*
+ * Bảng dữ liệu trên điện thoại: mỗi dòng thành một thẻ, mỗi ô hiện kèm nhãn cột (data-label).
+ * Ô đầu tiên (tên) không có nhãn. Từ md trở lên vẫn là bảng bình thường.
+ */
+@media (width < 48rem) {
+  .table-stack { min-width: 0 !important; }
+  .table-stack thead { display: none; }
+  .table-stack, .table-stack tbody, .table-stack tr { display: block; width: 100%; }
+  .table-stack tr { padding: 0.75rem 1rem; }
+  .table-stack td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    max-width: none;
+    padding: 0.25rem 0 !important;
+    text-align: right !important;
+  }
+  .table-stack td:first-child { display: block; padding-bottom: 0.5rem !important; text-align: left !important; }
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--color-slate-500);
+    font-size: 0.75rem;
+    text-align: left;
+    margin-right: auto;
+  }
+  .table-stack td:empty, .table-stack td[data-empty] { display: none; }
+}

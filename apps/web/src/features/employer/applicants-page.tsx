@@ -76,7 +76,7 @@ export function ApplicantsPage() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="table-stack w-full min-w-[720px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Ứng viên</th>
@@ -94,11 +94,11 @@ export function ApplicantsPage() {
                       <Link to={`/nha-tuyen-dung/ho-so/${a.id}`} className="font-medium text-slate-900 hover:text-brand-700">{a.fullName}</Link>
                       <p className="text-xs text-slate-500">{a.headline ?? a.email}</p>
                     </td>
-                    <td className="px-4 py-3">{a.yearsExp != null ? `${a.yearsExp} năm` : '—'}</td>
-                    <td className="px-4 py-3">{a.cvTitle}</td>
-                    <td className="px-4 py-3">{formatDate(a.createdAt)}</td>
-                    <td className="px-4 py-3"><ApplicationStatusBadge status={a.status} /></td>
-                    <td className="max-w-48 truncate px-4 py-3 text-slate-500">{a.employerNote ?? ''}</td>
+                    <td data-label="Kinh nghiệm" className="px-4 py-3">{a.yearsExp != null ? `${a.yearsExp} năm` : '—'}</td>
+                    <td data-label="CV" className="px-4 py-3">{a.cvTitle}</td>
+                    <td data-label="Ngày nộp" className="px-4 py-3">{formatDate(a.createdAt)}</td>
+                    <td data-label="Trạng thái" className="px-4 py-3"><ApplicationStatusBadge status={a.status} /></td>
+                    <td data-label="Ghi chú" className="max-w-48 truncate px-4 py-3 text-slate-500">{a.employerNote ?? ''}</td>
                   </tr>
                 ))}
               </tbody>

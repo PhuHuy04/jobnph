@@ -36,7 +36,7 @@ export function AdminUsersPage() {
   return (
     <div>
       <PageTitle title="Người dùng" description="Khóa tài khoản sẽ đăng xuất người đó khỏi mọi thiết bị (thu hồi toàn bộ refresh token)." />
-      <form role="search" onSubmit={onSearch} className="mb-4 grid gap-2 sm:grid-cols-[1fr_180px_180px_auto]">
+      <form role="search" onSubmit={onSearch} className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_180px_auto]">
         <Input type="search" aria-label="Tìm theo email hoặc tên" placeholder="Email hoặc họ tên…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select aria-label="Vai trò" value={params.role ?? ''} onChange={(e) => set({ role: (e.target.value || undefined) as UserRole | undefined })}>
           <option value="">Mọi vai trò</option>
@@ -58,7 +58,7 @@ export function AdminUsersPage() {
         <>
           <p className="mb-2 text-sm text-slate-500">{query.data.meta.total.toLocaleString('vi-VN')} người dùng</p>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="table-stack w-full min-w-[760px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
                 <tr>
                   <th className="px-4 py-3">Người dùng</th>
@@ -75,13 +75,13 @@ export function AdminUsersPage() {
                       <p className="font-medium text-slate-900">{u.fullName}</p>
                       <p className="text-xs text-slate-500">{u.email}{!u.emailVerified && ' · chưa xác minh email'}</p>
                     </td>
-                    <td className="px-4 py-3">{labels.role[u.role]}</td>
-                    <td className="px-4 py-3">
+                    <td data-label="Vai trò" className="px-4 py-3">{labels.role[u.role]}</td>
+                    <td data-label="Trạng thái" className="px-4 py-3">
                       <Badge tone={u.status === 'LOCKED' ? 'red' : 'green'}>{labels.userStatus[u.status]}</Badge>
                       {u.lockedReason && <p className="mt-1 text-xs text-slate-500">Lý do: {u.lockedReason}</p>}
                     </td>
-                    <td className="px-4 py-3">{formatDate(u.createdAt)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td data-label="Ngày tạo" className="px-4 py-3">{formatDate(u.createdAt)}</td>
+                    <td data-label="Thao tác" className="px-4 py-3 text-right">
                       {u.role !== 'ADMIN' &&
                         (u.status === 'ACTIVE' ? (
                           <Button size="sm" variant="outline" className="text-red-600" onClick={() => setLocking(u)}>Khóa</Button>

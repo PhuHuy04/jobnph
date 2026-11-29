@@ -46,14 +46,19 @@ export function ApplicationsPage() {
           <ul className="space-y-3">
             {query.data.items.map((a) => (
               <li key={a.id}>
-                <Link to={`/ung-vien/viec-da-ung-tuyen/${a.id}`} className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 hover:border-brand-200 hover:shadow-sm">
-                  <CompanyLogo name={a.company.name} url={a.company.logoUrl} className="size-12" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-slate-900">{a.job.title}</p>
+                <Link
+                  to={`/ung-vien/viec-da-ung-tuyen/${a.id}`}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-xl border border-slate-200 bg-white p-3 hover:border-brand-200 hover:shadow-sm sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4 sm:p-4"
+                >
+                  <CompanyLogo name={a.company.name} url={a.company.logoUrl} className="size-12 self-start sm:self-center" />
+                  <div className="min-w-0">
+                    <p className="line-clamp-2 font-semibold text-slate-900 sm:truncate">{a.job.title}</p>
                     <p className="truncate text-sm text-slate-600">{a.company.name}</p>
                     <p className="text-xs text-slate-500">Nộp ngày {formatDate(a.createdAt)} · {a.cvTitle}</p>
                   </div>
-                  <ApplicationStatusBadge status={a.status} />
+                  <div className="col-start-2 sm:col-start-auto">
+                    <ApplicationStatusBadge status={a.status} />
+                  </div>
                 </Link>
               </li>
             ))}
