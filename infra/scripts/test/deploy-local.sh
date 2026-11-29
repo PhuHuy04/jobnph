@@ -22,7 +22,8 @@ cp -r "$REPO/infra" "$APP_DIR/"
 
 fails=0
 pass() { printf '  ✓ %s\n' "$*"; }
-fail() { printf '  ✗ %s\n' "$*"; fails=$((fails + 1)); }
+failed_names=()
+fail() { printf '  ✗ %s\n' "$*"; fails=$((fails + 1)); failed_names+=("$*"); }
 check() { local name=$1; shift; if "$@"; then pass "$name"; else fail "$name"; fi; }
 cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -108,8 +109,9 @@ check "log đầy đủ nằm trong deploy-debug.log (quyền 600)" sh -c "grep 
 echo
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E 'jobnph-(api|web)' | sort -u || true
 if [ "$fails" -gt 0 ]; then
+  dc logs --no-color --tail 40 api web | redact
   echo "THẤT BẠI: $fails kiểm tra"
-  dc logs --no-color --tail 60 api web | redact
+  printf '  ✗ %s\n' "${failed_names[@]}"
   exit 1
 fi
 echo "TẤT CẢ KIỂM TRA ĐỀU ĐẠT"

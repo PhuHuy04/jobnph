@@ -35,6 +35,11 @@ curl -s https://jobnph.click/api/v1/health   # {"status":"ok","db":"up"}
 free -h; df -h /           # RAM và ổ đĩa còn trống
 ```
 
+## Image trên GHCR nên để công khai (làm 1 lần sau lần deploy đầu)
+Image `jobnph-api` và `jobnph-web` mặc định ở chế độ riêng tư. VM chỉ kéo được trong lúc workflow deploy đang chạy (dùng token tạm của GitHub). Muốn sửa tay trên VM (vd `dc pull`, hoặc `dc up` sau khi dọn image) thì image phải công khai:
+GitHub → trang cá nhân → **Packages** → `jobnph-api` → **Package settings** → **Change visibility** → **Public**. Làm tương tự với `jobnph-web`.
+(Repo đã công khai nên image công khai không lộ thêm gì; bí mật nằm trong `.env` trên VM, không nằm trong image.)
+
 ## Khởi động lại
 ```bash
 dc restart api             # chỉ API
@@ -80,5 +85,5 @@ VM khởi động lại thì Docker tự bật lại mọi container (`restart: 
 ## Khi web không vào được
 1. `curl -s https://jobnph.click/api/v1/health` từ laptop. Có trả lời thì lỗi nằm ở giao diện; không trả lời thì xem tiếp.
 2. Trên VM: `dc ps`. Container nào không "healthy" thì xem `dc logs --tail 100 <tên>`.
-3. Đọc bình luận báo cáo trên commit merge gần nhất: bước nào đỏ, log ở đó.
+3. Đọc bình luận báo cáo trên commit merge gần nhất: bước nào đỏ. Log chi tiết của container **không** đăng lên GitHub (có thể chứa email người dùng), mà nằm trên VM: `sudo tail -100 /opt/jobnph/deploy-debug.log`.
 4. Ổ đĩa đầy (`df -h /`): `sudo docker image prune -a -f` (chỉ xóa image cũ, **không** đụng volume).

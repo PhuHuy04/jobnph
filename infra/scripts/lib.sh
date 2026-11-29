@@ -12,6 +12,28 @@ die() { log "LỖI: $*" >&2; exit 1; }
 # Gọi docker compose với đúng project/file/biến môi trường.
 dc() { docker compose -p jobnph -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"; }
 
+# Chạy lệnh certbot một lần. Service "certbot" trong compose có entrypoint là vòng lặp gia hạn,
+# và `docker compose run` chỉ thay COMMAND chứ không thay entrypoint → phải ghi đè --entrypoint,
+# nếu không các tham số (certonly ...) bị bỏ qua và lệnh treo 12 giờ.
+certbot_run() { dc run --rm --no-deps --entrypoint certbot certbot "$@"; }
+
+# Khi deploy lỗi: log đầy đủ của container (có thể chứa email người dùng, IP) chỉ lưu trên VM
+# (quyền 600). Ra màn hình — tức là log GitHub Actions và bình luận commit công khai — chỉ in trạng thái.
+dump_debug() {
+  local file="$APP_DIR/deploy-debug.log"
+  (
+    umask 077
+    {
+      echo "==== $(date -u) ===="
+      dc ps
+      dc logs --no-color --tail 200 api web
+    } 2>&1 | redact > "$file"
+  )
+  log "---- docker compose ps ----"
+  dc ps --format 'table {{.Service}}\t{{.Status}}' 2>&1 | redact || true
+  log "Log chi tiết của container đã lưu trên VM: $file (xem bằng: sudo tail -100 $file)"
+}
+
 # Chuỗi ngẫu nhiên dạng hex, dài 2*N ký tự.
 gen_secret() { openssl rand -hex "$1"; }
 

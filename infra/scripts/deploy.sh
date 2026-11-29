@@ -34,10 +34,13 @@ SMTP_PASS=${SMTP_PASS// /}   # App Password Gmail hay được copy kèm dấu c
 
 # ---------- 1. Hệ thống: Docker, fail2ban, tự cập nhật bảo mật ----------
 install_system() {
+  # Không hỏi gì (SSH không có bàn phím); chờ tối đa 10 phút nếu apt tự cập nhật đang giữ khóa dpkg.
+  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+  local apt=(apt-get -o DPkg::Lock::Timeout=600 -y -qq)
   if ! command -v docker >/dev/null 2>&1; then
     log "Cài Docker (kho apt chính thức của Docker)…"
-    apt-get update -qq
-    apt-get install -y -qq ca-certificates curl gnupg >/dev/null
+    "${apt[@]}" update
+    "${apt[@]}" install ca-certificates curl gnupg >/dev/null
     install -m 0755 -d /etc/apt/keyrings
     curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
     chmod a+r /etc/apt/keyrings/docker.asc
@@ -45,8 +48,8 @@ install_system() {
     . /etc/os-release
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" \
       > /etc/apt/sources.list.d/docker.list
-    apt-get update -qq
-    apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
+    "${apt[@]}" update
+    "${apt[@]}" install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
     systemctl enable --now docker
     id ubuntu >/dev/null 2>&1 && usermod -aG docker ubuntu
   fi
@@ -55,7 +58,8 @@ install_system() {
   dpkg -s unattended-upgrades >/dev/null 2>&1 || pkgs+=(unattended-upgrades)
   if [ ${#pkgs[@]} -gt 0 ]; then
     log "Cài ${pkgs[*]}…"
-    apt-get install -y -qq "${pkgs[@]}" >/dev/null
+    "${apt[@]}" update
+    "${apt[@]}" install "${pkgs[@]}" >/dev/null
     systemctl enable --now fail2ban >/dev/null 2>&1 || true
   fi
 }
@@ -123,13 +127,6 @@ wait_health() {
   return 1
 }
 
-dump_debug() {
-  log "---- docker compose ps ----"
-  dc ps 2>&1 | redact || true
-  log "---- 80 dòng log cuối của api/web ----"
-  dc logs --no-color --tail 80 api web 2>&1 | redact || true
-}
-
 main() {
   [ "${SKIP_SYSTEM:-0}" = "1" ] || install_system
   ensure_env
@@ -172,7 +169,7 @@ main() {
       log "Chưa có chứng chỉ HTTPS → xin Let's Encrypt cho $DOMAIN và www.$DOMAIN…"
       local email_args=(--register-unsafely-without-email)
       if [ -n "$SMTP_USER" ]; then email_args=(--email "$SMTP_USER"); fi
-      dc run --rm --no-deps certbot certonly --webroot -w /var/www/certbot \
+      certbot_run certonly --webroot -w /var/www/certbot \
         -d "$DOMAIN" -d "www.$DOMAIN" "${email_args[@]}" \
         --agree-tos --non-interactive --no-eff-email
       dc restart web
