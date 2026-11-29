@@ -55,22 +55,26 @@ export function AdminCompaniesPage() {
           <ul className="space-y-3">
             {query.data.items.map((c) => (
               <li key={c.id} className="rounded-xl border border-slate-200 bg-white">
-                <div className="flex flex-wrap items-center gap-3 p-4">
+                <div className="flex items-start gap-3 p-4">
                   <CompanyLogo name={c.name} url={c.logoUrl} className="size-12" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-900">{c.name}</p>
-                    <p className="text-xs text-slate-500">MST {c.taxCode} · gửi ngày {formatDate(c.createdAt)}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                      <p className="min-w-0 font-semibold text-slate-900">{c.name}</p>
+                      <CompanyStatusBadge status={c.verifyStatus} />
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">MST {c.taxCode} · gửi ngày {formatDate(c.createdAt)}</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {c.verifyStatus === 'PENDING' && (
+                        <>
+                          <Button size="sm" loading={verify.isPending && verify.variables === c.id} onClick={() => verify.mutate(c.id)}>Xác minh</Button>
+                          <Button size="sm" variant="outline" className="text-red-600" onClick={() => setRejecting(c)}>Từ chối</Button>
+                        </>
+                      )}
+                      <Button size="sm" variant="ghost" className="px-2 sm:ml-auto" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+                        {open === c.id ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} Chi tiết
+                      </Button>
+                    </div>
                   </div>
-                  <CompanyStatusBadge status={c.verifyStatus} />
-                  <Button size="sm" variant="ghost" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
-                    {open === c.id ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} Chi tiết
-                  </Button>
-                  {c.verifyStatus === 'PENDING' && (
-                    <>
-                      <Button size="sm" loading={verify.isPending && verify.variables === c.id} onClick={() => verify.mutate(c.id)}>Xác minh</Button>
-                      <Button size="sm" variant="outline" className="text-red-600" onClick={() => setRejecting(c)}>Từ chối</Button>
-                    </>
-                  )}
                 </div>
                 {open === c.id && (
                   <div className="space-y-2 border-t border-slate-100 p-4 text-sm text-slate-700">
