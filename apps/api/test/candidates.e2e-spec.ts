@@ -77,6 +77,15 @@ describe('Hồ sơ ứng viên (e2e)', () => {
     expect(img.status).toBe(200);
   });
 
+  it('xóa avatar → avatarUrl null, file cũ bị xóa', async () => {
+    const up = await http().post('/api/v1/candidates/me/avatar').set(bearer(cand.accessToken)).attach('file', pngBuffer(500), 'a.png');
+    const res = await http().delete('/api/v1/candidates/me/avatar').set(bearer(cand.accessToken));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ avatarUrl: null });
+    expect((await http().get(up.body.avatarUrl)).status).toBe(404);
+    expect((await http().get('/api/v1/candidates/me').set(bearer(cand.accessToken))).body.avatarUrl).toBeNull();
+  });
+
   it('avatar là PDF → 400', async () => {
     const res = await http()
       .post('/api/v1/candidates/me/avatar')

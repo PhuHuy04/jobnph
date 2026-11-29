@@ -10,3 +10,4 @@ export const uploadAvatar = (file: File) => {
   fd.append('file', file);
   return api.post<{ avatarUrl: string | null }>('/candidates/me/avatar', fd).then((r) => r.data);
 };
+export const removeAvatar = () => api.delete<{ avatarUrl: null }>('/candidates/me/avatar').then((r) => r.data);

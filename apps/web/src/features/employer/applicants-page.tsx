@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { getApplicants, getEmployerJob } from '@/api/endpoints/employer';
 import { qk } from '@/api/query-keys';
 import { ApplicationStatus } from '@/api/schemas/enums';
+import { PersonAvatar } from '@/components/shared/person-avatar';
 import { ApplicationStatusBadge } from '@/components/shared/status-badge';
 import { PageTitle } from '@/components/ui/card';
 import { Pagination } from '@/components/ui/pagination';
@@ -91,8 +92,13 @@ export function ApplicantsPage() {
                 {query.data.items.map((a) => (
                   <tr key={a.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
-                      <Link to={`/nha-tuyen-dung/ho-so/${a.id}`} className="font-medium text-slate-900 hover:text-brand-700">{a.fullName}</Link>
-                      <p className="text-xs text-slate-500">{a.headline ?? a.email}</p>
+                      <div className="flex items-center gap-3">
+                        <PersonAvatar name={a.fullName} url={a.avatarUrl} className="size-9" />
+                        <div className="min-w-0">
+                          <Link to={`/nha-tuyen-dung/ho-so/${a.id}`} className="font-medium text-slate-900 hover:text-brand-700">{a.fullName}</Link>
+                          <p className="text-xs text-slate-500">{a.headline ?? a.email}</p>
+                        </div>
+                      </div>
                     </td>
                     <td data-label="Kinh nghiệm" className="px-4 py-3">{a.yearsExp != null ? `${a.yearsExp} năm` : '—'}</td>
                     <td data-label="CV" className="px-4 py-3">{a.cvTitle}</td>

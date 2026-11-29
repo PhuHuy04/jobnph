@@ -22,3 +22,19 @@ describe('StorageService.resolve — chống đi lệch thư mục', () => {
     expect(() => make('/data/uploads/').resolve(key)).toThrow(BadRequestException);
   });
 });
+
+describe('StorageService.remove — ảnh demo dùng chung', () => {
+  it('không xóa file trong thư mục demo (nhiều dòng dùng chung một ảnh)', async () => {
+    const { mkdtemp, mkdir, writeFile, access } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const dir = await mkdtemp(join(tmpdir(), 'up-'));
+    const s = make(dir);
+    await mkdir(join(dir, 'avatar/demo'), { recursive: true });
+    await writeFile(join(dir, 'avatar/demo/male-1.png'), 'x');
+    const own = await s.save(Buffer.from('y'), 'avatar', 'png');
+    await s.remove('avatar/demo/male-1.png');
+    await s.remove(own);
+    await expect(access(join(dir, 'avatar/demo/male-1.png'))).resolves.toBeUndefined();
+    await expect(access(join(dir, own))).rejects.toThrow();
+  });
+});

@@ -5,6 +5,9 @@ import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { detectFileKind, IMAGE_KINDS, MB } from './file-type.js';
 
+/** Ảnh minh họa demo do seed tạo — xem database/seeds/demo-images. */
+export const isDemoAssetKey = (key: string) => /^(logo|cover|avatar)\/demo\//.test(key);
+
 export type StorageFolder = 'cv' | 'cv-snapshot' | 'avatar' | 'logo' | 'cover';
 /** Chỉ các thư mục này được phục vụ công khai qua /uploads/... (CV thì không). */
 export const PUBLIC_FOLDERS: StorageFolder[] = ['avatar', 'logo', 'cover'];
@@ -50,8 +53,9 @@ export class StorageService {
     return abs;
   }
 
+  /** Xóa file. Ảnh minh họa của dữ liệu demo (".../demo/...") dùng chung nhiều dòng nên không bao giờ bị xóa. */
   async remove(key: string | null | undefined): Promise<void> {
-    if (key) await rm(this.resolve(key), { force: true });
+    if (key && !isDemoAssetKey(key)) await rm(this.resolve(key), { force: true });
   }
 
   publicUrl(key: string | null | undefined): string | null {

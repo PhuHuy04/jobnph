@@ -11,7 +11,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Mobile E2E project (Playwright, 360px touch viewport) that fails on any horizontal overflow
   across public, candidate, employer and admin pages.
 
+- Remove buttons for company logo, company cover and candidate avatar (`DELETE` endpoints),
+  returning to the default placeholder. Locked for public demo accounts.
+- Illustrated demo images: a unique logo per demo company (14 designs × 16 palettes), matching
+  cover art, and office-style avatars by gender for demo candidates. Generated server-side with
+  `npm run seed:images` (idempotent, runs on every deploy, never touches real accounts).
+- Candidate avatars shown in the employer applicant table, board and application detail.
+
 ### Changed
+- The layout is fixed on phones: pinch-zoom and double-tap zoom are disabled.
+- Admin company review cards keep the name readable on phones (actions on their own row).
 - Mobile menu now lists the signed-in role's pages (applications, CVs, jobs, moderation…).
 - Data tables (employer jobs, applicants, admin jobs and users) render as stacked cards on
   small screens, so status and actions are visible without horizontal scrolling.

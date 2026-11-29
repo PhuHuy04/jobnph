@@ -70,6 +70,16 @@ export class CandidatesService implements OnModuleInit {
     return { avatarUrl: this.storage.publicUrl(key) };
   }
 
+  /** Bỏ ảnh đại diện → hiện chữ cái đầu như mặc định. */
+  async removeAvatar(userId: number) {
+    const p = await this.getOrCreate(userId);
+    if (p.avatarKey) {
+      await this.repo.update({ userId }, { avatarKey: null, modifiedBy: userId });
+      await this.storage.remove(p.avatarKey);
+    }
+    return { avatarUrl: null };
+  }
+
   view(p: CandidateProfile, email: string) {
     return {
       userId: p.userId,

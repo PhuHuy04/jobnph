@@ -101,7 +101,7 @@ docker compose -f infra/docker-compose.dev.yml up -d
 npm install
 cp apps/api/.env.example apps/api/.env
 
-npm run seed:demo -w apps/api     # tạo bảng + dữ liệu demo (~5 giây)
+npm run seed:demo -w apps/api     # tạo bảng + dữ liệu demo kèm logo, ảnh bìa, ảnh đại diện minh họa (~10 giây)
 npm run start:dev -w apps/api     # API: http://localhost:3000 (Swagger: /docs)
 npm run dev -w apps/web           # Web: http://localhost:5173
 ```
@@ -141,3 +141,4 @@ Mọi thay đổi đi qua Pull Request, CI và người duyệt trước khi lê
 
 Dự án học tập cá nhân. "TopCV" là thương hiệu của chủ sở hữu tương ứng.
 Font **Be Vietnam Pro** (dùng trong CV xuất PDF) theo giấy phép SIL Open Font License 1.1 (`apps/web/public/fonts/OFL.txt`).
+Ảnh minh họa trong dữ liệu demo do server tự vẽ khi seed: logo và ảnh bìa là thiết kế riêng của dự án (không dùng logo của công ty thật); ảnh đại diện dùng bộ [Avataaars](https://avataaars.com) của Pablo Stanley qua thư viện DiceBear (miễn phí cả mục đích thương mại).

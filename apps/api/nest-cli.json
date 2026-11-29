@@ -8,6 +8,10 @@
       {
         "include": "database/data/*.sql",
         "outDir": "dist"
+      },
+      {
+        "include": "database/seeds/demo-images/fonts/*",
+        "outDir": "dist"
       }
     ]
   }

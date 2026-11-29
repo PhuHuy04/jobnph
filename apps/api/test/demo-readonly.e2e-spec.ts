@@ -53,6 +53,8 @@ describe('Khóa tài khoản demo (e2e)', () => {
         .send({ addresses: [{ provinceId: 1, addressDetail: 'X' }] }),
       http().post('/api/v1/companies/mine/logo'),
       http().post('/api/v1/companies/mine/cover'),
+      http().delete('/api/v1/companies/mine/logo'),
+      http().delete('/api/v1/companies/mine/cover'),
     ]) {
       const res = await req.set(bearer(demo.accessToken));
       expect(res.status).toBe(403);

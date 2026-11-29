@@ -9,6 +9,7 @@ import { qk } from '@/api/query-keys';
 import type { Interview } from '@/api/schemas/applications';
 import type { ApplicationStatus } from '@/api/schemas/enums';
 import { InterviewList } from '@/components/shared/interview-list';
+import { PersonAvatar } from '@/components/shared/person-avatar';
 import { ApplicationStatusBadge } from '@/components/shared/status-badge';
 import { StatusTimeline } from '@/components/shared/status-timeline';
 import { Button } from '@/components/ui/button';
@@ -83,12 +84,15 @@ export function EmployerApplicationDetailPage() {
         <div className="space-y-6">
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="text-xl font-bold text-slate-900">{c.fullName}</h1>
-                <p className="text-sm text-slate-600">{c.headline}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Ứng tuyển <Link to={`/nha-tuyen-dung/tin-tuyen-dung/${a.job.id}`} className="text-brand-700 hover:underline">{a.job.title}</Link> · {formatDate(a.createdAt)}
-                </p>
+              <div className="flex min-w-0 items-center gap-4">
+                <PersonAvatar name={c.fullName} url={c.avatarUrl} className="size-16 text-xl" />
+                <div className="min-w-0">
+                  <h1 className="text-xl font-bold text-slate-900">{c.fullName}</h1>
+                  <p className="text-sm text-slate-600">{c.headline}</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Ứng tuyển <Link to={`/nha-tuyen-dung/tin-tuyen-dung/${a.job.id}`} className="text-brand-700 hover:underline">{a.job.title}</Link> · {formatDate(a.createdAt)}
+                  </p>
+                </div>
               </div>
               <ApplicationStatusBadge status={a.status} />
             </div>

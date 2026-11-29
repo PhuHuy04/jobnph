@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera } from 'lucide-react';
+import { Camera, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { getMyProfile, updateMyProfile, uploadAvatar } from '@/api/endpoints/candidate';
+import { getMyProfile, removeAvatar, updateMyProfile, uploadAvatar } from '@/api/endpoints/candidate';
 import { getErrorMessage } from '@/api/errors';
 import { qk } from '@/api/query-keys';
 import type { CandidateProfile } from '@/api/schemas/candidate';
@@ -86,6 +86,11 @@ function ProfileForm({ profile }: { profile: CandidateProfile }) {
     onSuccess: () => (queryClient.invalidateQueries({ queryKey: qk.me.profile }), toast.success('Đã cập nhật ảnh đại diện')),
     onError: (e) => toast.error(getErrorMessage(e)),
   });
+  const dropAvatar = useMutation({
+    mutationFn: removeAvatar,
+    onSuccess: () => (queryClient.invalidateQueries({ queryKey: qk.me.profile }), toast.success('Đã xóa ảnh đại diện')),
+    onError: (e) => toast.error(getErrorMessage(e)),
+  });
   const onPickAvatar = (f: File | undefined) => {
     if (!f) return;
     const err = checkImageFile(f);
@@ -110,6 +115,11 @@ function ProfileForm({ profile }: { profile: CandidateProfile }) {
         <p className="mt-3 font-semibold text-slate-900">{profile.fullName}</p>
         <p className="text-sm text-slate-500">{profile.email}</p>
         <p className="mt-2 text-xs text-slate-400">JPG, PNG, WebP · tối đa 2 MB</p>
+        {profile.avatarUrl && (
+          <Button size="sm" variant="ghost" className="mt-2 text-red-600" loading={dropAvatar.isPending} onClick={() => dropAvatar.mutate()}>
+            <Trash2 className="size-4" aria-hidden="true" /> Xóa ảnh đại diện
+          </Button>
+        )}
       </Card>
 
       <Card>

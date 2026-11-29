@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { createCompany, setAddresses, updateCompany, uploadCover, uploadLogo } from '@/api/endpoints/employer';
+import { createCompany, removeCover, removeLogo, setAddresses, updateCompany, uploadCover, uploadLogo } from '@/api/endpoints/employer';
 import { getErrorMessage } from '@/api/errors';
 import { qk } from '@/api/query-keys';
 import type { MyCompany } from '@/api/schemas/companies';
@@ -154,8 +154,8 @@ function EditCompany({ company: c }: { company: MyCompany }) {
       </Card>
 
       <Card className="grid grid-cols-1 gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <ImageUploader label="Logo" url={c.logoUrl} upload={uploadLogo} onDone={refresh} />
-        <ImageUploader label="Ảnh bìa" url={c.coverUrl} upload={uploadCover} onDone={refresh} wide />
+        <ImageUploader label="Logo" url={c.logoUrl} upload={uploadLogo} remove={removeLogo} onDone={refresh} />
+        <ImageUploader label="Ảnh bìa" url={c.coverUrl} upload={uploadCover} remove={removeCover} onDone={refresh} wide />
       </Card>
 
       <Card>
