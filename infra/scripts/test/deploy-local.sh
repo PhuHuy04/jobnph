@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # Kiểm thử deploy.sh trên runner CI (không SSH, không chứng chỉ thật).
-# Dựng cả cụm production từ image vừa build vào một thư mục tạm, rồi kiểm tra:
-#   1) deploy.sh lần 1 chạy xong          5) deploy lần 2: .env và dữ liệu giữ nguyên
-#   2) health + trang React qua Nginx      6) admin không đăng nhập được bằng Demo@123
-#   3) Socket.IO qua Nginx (polling + WS)  7) log không chứa bí mật
-#   4) dữ liệu demo đã seed               8) chế độ HTTPS (chứng chỉ tự ký): health, 301, www→gốc
+# Dựng cổng vào chung THẬT (clone repo nph-server) + cả cụm production từ image vừa build vào thư mục
+# tạm, rồi kiểm tra (mọi request đi qua Caddy bằng HTTPS, chứng chỉ tự ký của Caddy):
+#   0) chưa có cổng vào → deploy dừng, không dựng gì   5) deploy lần 2: .env và dữ liệu giữ nguyên
+#   1) deploy.sh lần 1 chạy xong                       6) admin không đăng nhập được bằng Demo@123
+#   2) health + trang React qua Caddy → Nginx          7) log không chứa bí mật
+#   3) Socket.IO qua Caddy (polling + WS)              8) http→https, www→gốc, HSTS, HTTP/2
+#   4) dữ liệu demo đã seed                            9) cô lập: không mở cổng, chỉ web ở mạng edge, IP thật
 # Dùng: API_IMAGE=... WEB_IMAGE=... infra/scripts/test/deploy-local.sh
+#       (EDGE_REPO / EDGE_REF: lấy cổng vào từ repo/nhánh khác)
 # shellcheck disable=SC2016  # các lệnh sh -c '...' cố ý để biến mở rộng bên trong
 set -euo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 : "${API_IMAGE:?}" "${WEB_IMAGE:?}"
 APP_DIR=$(mktemp -d)
-export APP_DIR API_IMAGE WEB_IMAGE
+EDGE_HOME=$(mktemp -d)/nph-server
+export APP_DIR API_IMAGE WEB_IMAGE EDGE_HOME
 # PULL_POLICY=missing: image vừa build chỉ có trên runner (PR không đẩy lên GHCR).
-export DOMAIN=localhost SKIP_CERT=1 SKIP_SYSTEM=1 PULL_POLICY=missing
+export DOMAIN=localhost TLS_INTERNAL=1 SKIP_SYSTEM=1 PULL_POLICY=missing
 export SMTP_USER=ci@example.com SMTP_PASS='ci smtp secret value'
 cp -r "$REPO/infra" "$APP_DIR/"
 # shellcheck source=/dev/null
@@ -25,14 +29,33 @@ pass() { printf '  ✓ %s\n' "$*"; }
 failed_names=()
 fail() { printf '  ✗ %s\n' "$*"; fails=$((fails + 1)); failed_names+=("$*"); }
 check() { local name=$1; shift; if "$@"; then pass "$name"; else fail "$name"; fi; }
-cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; }
+ec() { docker compose -p edge -f "$EDGE_HOME/edge/docker-compose.yml" "$@"; }
+cleanup() {
+  dc down -v --remove-orphans >/dev/null 2>&1 || true
+  ec down -v >/dev/null 2>&1 || true
+  docker network rm edge >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
 
 users_count() { dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select count(*) from users"'; }
 login_status() {
   curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
-    -d "{\"email\":\"admin@jobnph.local\",\"password\":\"$1\"}" http://localhost/api/v1/auth/login
+    -d "{\"email\":\"admin@jobnph.local\",\"password\":\"$1\"}" -k https://localhost/api/v1/auth/login
 }
+
+echo "== 0. Chưa cài cổng vào chung → deploy.sh dừng ngay, không dựng gì =="
+if "$APP_DIR/infra/scripts/deploy.sh" > "$APP_DIR/deploy0.log" 2>&1; then
+  fail "deploy.sh phải lỗi khi chưa có cổng vào"
+else
+  pass "deploy.sh exit ≠ 0"
+fi
+check "báo lỗi kèm lệnh cài cổng vào" grep -q "nph-server" "$APP_DIR/deploy0.log"
+check "không container nào của jobnph được tạo" test -z "$(docker ps -aq --filter label=com.docker.compose.project=jobnph)"
+
+echo "== Cài cổng vào chung (repo nph-server) =="
+git clone -q --depth 1 ${EDGE_REF:+--branch "$EDGE_REF"} "${EDGE_REPO:-https://github.com/PhuHuy04/nph-server}" "$EDGE_HOME"
+git -C "$EDGE_HOME" log -1 --format='  nph-server @ %h %s'
+check "install.sh của nph-server chạy được" "$EDGE_HOME/scripts/install.sh"
 
 echo "== 1. deploy.sh lần 1 (VM trống) =="
 if "$APP_DIR/infra/scripts/deploy.sh" > "$APP_DIR/deploy1.log" 2>&1; then
@@ -42,17 +65,17 @@ else
 fi
 tail -5 "$APP_DIR/deploy1.log"
 
-echo "== 2. Health + SPA qua Nginx =="
-check "health ok" sh -c 'curl -fsS http://localhost/api/v1/health | grep -q "\"status\":\"ok\""'
-check "SPA trả index.html cho đường dẫn bất kỳ" sh -c 'curl -fsS http://localhost/viec-lam/abc | grep -q "<div id=\"root\">"'
-check "Swagger /docs" sh -c '[ "$(curl -s -o /dev/null -w "%{http_code}" -L http://localhost/docs)" = 200 ]'
+echo "== 2. Health + SPA qua Caddy (HTTPS) → Nginx =="
+check "health ok" sh -c 'curl -fsSk https://localhost/api/v1/health | grep -q "\"status\":\"ok\""'
+check "SPA trả index.html cho đường dẫn bất kỳ" sh -c 'curl -fsSk https://localhost/viec-lam/abc | grep -q "<div id=\"root\">"'
+check "Swagger /docs" sh -c '[ "$(curl -s -o /dev/null -w "%{http_code}" -k -L https://localhost/docs)" = 200 ]'
 
-echo "== 3. Socket.IO qua Nginx =="
-check "polling bắt tay" sh -c 'curl -fsS "http://localhost/socket.io/?EIO=4&transport=polling" | grep -q "^0{\"sid\""'
-check "nâng cấp WebSocket (101)" sh -c 'timeout 3 curl -s -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "http://localhost/socket.io/?EIO=4&transport=websocket" | head -1 | grep -q " 101 "'
+echo "== 3. Socket.IO qua Caddy =="
+check "polling bắt tay" sh -c 'curl -fsSk "https://localhost/socket.io/?EIO=4&transport=polling" | grep -q "^0{\"sid\""'
+check "nâng cấp WebSocket (101)" sh -c 'timeout 3 curl -sk --http1.1 -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "https://localhost/socket.io/?EIO=4&transport=websocket" | head -1 | grep -q " 101 "'
 
 echo "== 4. Dữ liệu demo =="
-total=$(curl -fsS 'http://localhost/api/v1/jobs?limit=1' | sed -n 's/.*"total":\([0-9]*\).*/\1/p')
+total=$(curl -fsSk 'https://localhost/api/v1/jobs?limit=1' | sed -n 's/.*"total":\([0-9]*\).*/\1/p')
 check "có tin tuyển dụng demo (total=$total > 100)" test "${total:-0}" -gt 100
 
 echo "== 5. Deploy lần 2 giữ nguyên dữ liệu =="
@@ -62,7 +85,7 @@ if "$APP_DIR/infra/scripts/deploy.sh" > "$APP_DIR/deploy2.log" 2>&1; then pass "
 check ".env giữ nguyên" test "$env_before" = "$(grep -vE '^(API_IMAGE|WEB_IMAGE)=' "$ENV_FILE" | md5sum)"
 check "số user giữ nguyên ($users_before)" test "$users_before" = "$(users_count)"
 check "lần 2 không seed lại" grep -q "bỏ qua" "$APP_DIR/deploy2.log"
-check "health vẫn ok" sh -c 'curl -fsS http://localhost/api/v1/health | grep -q ok'
+check "health vẫn ok" sh -c 'curl -fsSk https://localhost/api/v1/health | grep -q ok'
 
 echo "== 6. Mật khẩu admin =="
 check "admin + Demo@123 → 401" test "$(login_status 'Demo@123')" = 401
@@ -78,29 +101,27 @@ done
 check "không có giá trị bí mật trong log" test "$leak" = 0
 check "SMTP_PASS đã bỏ dấu cách" test "$(get_env SMTP_PASS)" = "cismtpsecretvalue"
 
-echo "== 8. Chế độ HTTPS (chứng chỉ tự ký) =="
-cert=$(mktemp -d)
-openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,DNS:www.localhost" \
-  -keyout "$cert/privkey.pem" -out "$cert/fullchain.pem" 2>/dev/null
-dc exec -T web mkdir -p /etc/letsencrypt/live/localhost
-dc cp "$cert/fullchain.pem" web:/etc/letsencrypt/live/localhost/fullchain.pem
-dc cp "$cert/privkey.pem" web:/etc/letsencrypt/live/localhost/privkey.pem
-dc restart web >/dev/null
-dc exec -T web nginx -t -q
-for _ in $(seq 1 30); do curl -sk https://localhost/nginx-health >/dev/null 2>&1 && break; sleep 1; done
-check "HTTPS health" sh -c 'curl -fsSk https://localhost/api/v1/health | grep -q "\"status\":\"ok\""'
-check "HTTP → 301 https" sh -c 'curl -sI http://localhost/viec-lam | grep -qi "^location: https://localhost/viec-lam"'
+echo "== 8. Cổng vào: chuyển hướng, HSTS, HTTP/2 =="
+check "site jobnph đã cài vào cổng vào" sh -c '"$1/scripts/site.sh" list | grep -q "^jobnph .*localhost"' _ "$EDGE_HOME"
+check "HTTP → https" sh -c 'curl -sI http://localhost/viec-lam | grep -qi "^location: https://localhost/viec-lam"'
 check "www → 301 tên miền gốc" sh -c 'curl -skI --resolve www.localhost:443:127.0.0.1 https://www.localhost/ | grep -qi "^location: https://localhost/"'
 check "HSTS có mặt" sh -c 'curl -skI https://localhost/ | grep -qi strict-transport-security'
 check "HTTP/2" sh -c '[ "$(curl -sk -o /dev/null -w "%{http_version}" https://localhost/)" = 2 ]'
-check "WebSocket qua HTTPS (101)" sh -c 'timeout 3 curl -sk --http1.1 -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "https://localhost/socket.io/?EIO=4&transport=websocket" | head -1 | grep -q " 101 "'
-check "healthcheck web vẫn ok qua HTTP" sh -c 'curl -fsS http://localhost/nginx-health | grep -q ok'
+web_health() { dc exec -T web wget -qO- http://127.0.0.1/nginx-health | grep -q ok; }
+check "healthcheck web vẫn ok" web_health
 
-echo "== 9. certbot gọi được trực tiếp (đúng cách deploy.sh xin chứng chỉ) =="
-# lib.sh dùng cú pháp bash (mảng) → nạp bằng bash; timeout không gọi được hàm shell nên bọc trong bash -c.
-certbot_ok() { timeout 60 bash -c '. "$1"; certbot_run --version' _ "$APP_DIR/infra/scripts/lib.sh" 2>&1 | grep -qi certbot; }
-check "certbot_run --version trả lời trong 60 giây" certbot_ok
+echo "== 9. Cô lập: JobNPH không dính tới dự án khác =="
+check "không container jobnph nào mở cổng ra máy" test -z "$(docker ps --filter label=com.docker.compose.project=jobnph --format '{{.Ports}}' | grep -E '0\.0\.0\.0:|\[::\]:' || true)"
+on_edge=$(docker network inspect edge --format '{{range .Containers}}{{.Name}} {{end}}')
+check "mạng edge chỉ có cổng vào + web (có: $on_edge)" sh -c 'for c in $1; do case $c in edge-caddy|jobnph-web-1) ;; *) exit 1;; esac; done' _ "$on_edge"
+check "api, postgres không ở mạng edge" sh -c '! printf "%s" "$1" | grep -qE "jobnph-(api|postgres)"' _ "$on_edge"
+# IP thật: Nginx phải ghi IP người gọi (qua real_ip), không phải IP của Caddy; header giả bị Caddy bỏ.
+caddy_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "edge").IPAddress}}' edge-caddy)
+curl -sk -o /dev/null -H 'X-Forwarded-For: 6.6.6.6' https://localhost/api/v1/health
+sleep 1
+last_ip=$(dc logs --no-color --no-log-prefix web 2>/dev/null | grep 'GET /api/v1/health' | tail -1 | awk '{print $1}')
+check "Nginx thấy IP người gọi ($last_ip), không phải IP Caddy ($caddy_ip)" sh -c '[ -n "$1" ] && [ "$1" != "$2" ]' _ "$last_ip" "$caddy_ip"
+check "X-Forwarded-For giả mạo bị bỏ qua" test "$last_ip" != "6.6.6.6"
 
 echo "== 10. Log khi lỗi chỉ lưu trên VM, không in ra (bình luận commit là công khai) =="
 dc exec -T api sh -c 'echo "MARKER-user@example.com tu log container" > /proc/1/fd/1'

@@ -12,7 +12,7 @@ JobNPH kết nối **ứng viên** và **nhà tuyển dụng**:
 |---|---|
 | Backend | NestJS 12, TypeORM, PostgreSQL 17, Socket.IO, Swagger |
 | Frontend | React 19 + Vite + TypeScript, Tailwind 4, TanStack Query, Zustand, Recharts, @dnd-kit, @react-pdf/renderer |
-| Hạ tầng | Docker (image ARM64), Nginx + Let's Encrypt, GitHub Actions (CI/CD), Oracle Cloud |
+| Hạ tầng | Docker (image ARM64), Nginx, cổng vào chung Caddy + Let's Encrypt ([nph-server](https://github.com/PhuHuy04/nph-server)), GitHub Actions (CI/CD), Oracle Cloud |
 
 🌐 **Web chạy thật: https://jobnph.click** · API docs: https://jobnph.click/docs
 

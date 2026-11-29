@@ -28,12 +28,35 @@ sudo cat /opt/jobnph/ADMIN_PASSWORD.txt
 Đặt sẵn một lệnh tắt cho phiên SSH hiện tại:
 ```bash
 dc() { sudo docker compose -p jobnph -f /opt/jobnph/infra/docker-compose.prod.yml --env-file /opt/jobnph/.env "$@"; }
-dc ps                      # 4 container: postgres, api, web, certbot — cột STATUS phải "healthy"/"Up"
+dc ps                      # 3 container: postgres, api, web — cột STATUS phải "healthy"/"Up"
 dc logs --tail 100 api     # 100 dòng log cuối của API
 dc logs -f web             # theo dõi log Nginx trực tiếp (Ctrl+C để thoát)
 curl -s https://jobnph.click/api/v1/health   # {"status":"ok","db":"up"}
 free -h; df -h /           # RAM và ổ đĩa còn trống
 ```
+
+## Cổng vào chung (Caddy) — dùng chung với các dự án khác trên VM
+JobNPH không tự giữ cổng 80/443 và không tự lo HTTPS. Việc đó do cổng vào chung làm: repo
+`PhuHuy04/nph-server`, cài ở `/opt/nph-server`, container `edge-caddy`. Xem README của repo đó.
+```bash
+sudo /opt/nph-server/scripts/site.sh list      # site đang chạy (jobnph → jobnph.click www.jobnph.click)
+sudo docker logs --tail 100 edge-caddy         # log Caddy: xin/gia hạn chứng chỉ, lỗi kết nối tới jobnph-web
+cat /opt/jobnph/edge-site.caddy                # file site mà deploy.sh đã cài
+```
+- Caddy dừng = mọi web trên VM không vào được (JobNPH vẫn chạy bên trong). Bật lại: `sudo /opt/nph-server/scripts/install.sh`.
+- Chứng chỉ nằm trong volume `edge_caddy_data`. **Không** `docker compose down -v` ở cổng vào.
+
+### Chuyển từ bản cũ (Nginx tự giữ 80/443) sang cổng vào chung — làm 1 lần
+1. Trên VM: `sudo git clone https://github.com/PhuHuy04/nph-server /opt/nph-server && sudo /opt/nph-server/scripts/install.sh`
+   (cổng đang bị JobNPH cũ giữ → script chỉ chuẩn bị, chưa bật Caddy).
+2. Merge PR chuyển đổi vào `main`. Workflow deploy: web mới (không giữ cổng) thay web cũ → `site.sh` tự bật Caddy →
+   Caddy xin chứng chỉ mới → `deploy.sh` kiểm tra `https://jobnph.click/api/v1/health`. Trang gián đoạn khoảng 30–60 giây.
+3. (Tùy chọn, sau vài ngày ổn định) xóa volume chứng chỉ cũ không còn dùng: `sudo docker volume rm jobnph_certs jobnph_acme`.
+
+### Quay lại bản cũ nếu chuyển đổi lỗi
+Volume chứng chỉ cũ (`jobnph_certs`) vẫn còn nên quay lại được ngay:
+1. `sudo docker stop edge-caddy` (nhả cổng 80/443).
+2. GitHub → Actions → workflow **Deploy** của commit trước khi merge → **Re-run all jobs**. Bản cũ lấy lại cổng 80/443 với chứng chỉ cũ.
 
 ## Image trên GHCR nên để công khai (làm 1 lần sau lần deploy đầu)
 Image `jobnph-api` và `jobnph-web` mặc định ở chế độ riêng tư. VM chỉ kéo được trong lúc workflow deploy đang chạy (dùng token tạm của GitHub). Muốn sửa tay trên VM (vd `dc pull`, hoặc `dc up` sau khi dọn image) thì image phải công khai:
@@ -43,7 +66,7 @@ GitHub → trang cá nhân → **Packages** → `jobnph-api` → **Package setti
 ## Khởi động lại
 ```bash
 dc restart api             # chỉ API
-dc restart web             # chỉ Nginx (vd sau khi có chứng chỉ mới)
+dc restart web             # chỉ Nginx
 dc up -d                   # bật lại tất cả nếu có container bị dừng
 ```
 VM khởi động lại thì Docker tự bật lại mọi container (`restart: unless-stopped`), không cần làm gì.
@@ -75,7 +98,7 @@ VM khởi động lại thì Docker tự bật lại mọi container (`restart: 
 ## ⛔ Không bao giờ chạy
 | Lệnh | Vì sao |
 |---|---|
-| `docker compose down -v` | `-v` **xóa volume**: mất toàn bộ CSDL, CV và chứng chỉ |
+| `docker compose down -v` | `-v` **xóa volume**: mất toàn bộ CSDL, CV (ở cổng vào: mất chứng chỉ của mọi tên miền) |
 | `docker volume prune` / `docker system prune --volumes` | như trên |
 | `rm /opt/jobnph/.env` | lần deploy sau sinh mật khẩu DB mới, trong khi Postgres vẫn dùng mật khẩu cũ → API không kết nối được |
 | `sudo ufw enable` | tường lửa đã do iptables quản lý; bật `ufw` dễ tự khóa luôn SSH |
@@ -85,5 +108,6 @@ VM khởi động lại thì Docker tự bật lại mọi container (`restart: 
 ## Khi web không vào được
 1. `curl -s https://jobnph.click/api/v1/health` từ laptop. Có trả lời thì lỗi nằm ở giao diện; không trả lời thì xem tiếp.
 2. Trên VM: `dc ps`. Container nào không "healthy" thì xem `dc logs --tail 100 <tên>`.
+   Cả 3 đều healthy mà vẫn không vào được → xem cổng vào: `sudo docker ps --filter name=edge-caddy` và `sudo docker logs --tail 100 edge-caddy`.
 3. Đọc bình luận báo cáo trên commit merge gần nhất: bước nào đỏ. Log chi tiết của container **không** đăng lên GitHub (có thể chứa email người dùng), mà nằm trên VM: `sudo tail -100 /opt/jobnph/deploy-debug.log`.
 4. Ổ đĩa đầy (`df -h /`): `sudo docker image prune -a -f` (chỉ xóa image cũ, **không** đụng volume).

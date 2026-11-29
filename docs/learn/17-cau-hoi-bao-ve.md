@@ -103,9 +103,11 @@ Cách luyện: che phần sau dấu →, tự trả lời thành tiếng, rồi 
 
 ## 16 — Deploy lên Oracle Cloud + HTTPS — `16-deploy-oracle-https`
 
+- *Một VM chạy nhiều web khác tên miền thế nào?* → Cổng vào chung (Caddy, repo `nph-server`) giữ 80/443, đọc tên miền rồi chuyển vào đúng dự án. Mỗi dự án có compose, database, mạng riêng.
+- *Thêm proxy có làm mất IP thật không?* → Không: Nginx dùng `real_ip`, chỉ tin `X-Forwarded-For` từ mạng nội bộ Docker.
 - *Nếu ai đó biết IP thì vào thẳng Postgres được không?* → Không. Postgres không mở cổng ra ngoài; Security List và iptables chỉ mở 22/80/443.
-- *Chứng chỉ hết hạn thì sao?* → certbot tự gia hạn trước 30 ngày, Nginx tự nạp lại. Nếu vẫn hỏng, job `verify` (curl không dùng `-k`) sẽ đỏ ở lần deploy kế tiếp.
-- *Sao biết request tới từ HTTPS khi API chỉ nhận HTTP?* → Nginx gửi kèm `X-Forwarded-Proto: https`. API bật `trust proxy` nên tin header này. Nhờ vậy cookie `secure` hoạt động đúng.
+- *Chứng chỉ hết hạn thì sao?* → Caddy (cổng vào chung) tự gia hạn trước khi hết hạn. Nếu vẫn hỏng, job `verify` (curl không dùng `-k`) sẽ đỏ ở lần deploy kế tiếp.
+- *Sao biết request tới từ HTTPS khi API chỉ nhận HTTP?* → Caddy gửi kèm `X-Forwarded-Proto: https`, Nginx chuyển tiếp. API bật `trust proxy` nên tin header này. Nhờ vậy cookie `secure` hoạt động đúng.
 
 ## Khi bị hỏi câu không biết
 Nói thật: "Phần này em chưa làm/chưa tìm hiểu kỹ, nếu làm em sẽ bắt đầu từ …" rồi nêu hướng đi. Thầy đánh giá cao cách suy nghĩ hơn là đoán bừa.

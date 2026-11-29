@@ -7,7 +7,7 @@
 #
 # Secrets cần có (Settings → Secrets and variables → Actions):
 #   SSH_PRIVATE_KEY — khóa SSH vào VM (user ubuntu)
-#   SMTP_USER       — địa chỉ Gmail gửi mail (cũng là email đăng ký Let's Encrypt)
+#   SMTP_USER       — địa chỉ Gmail gửi mail
 #   SMTP_PASS       — App Password của Gmail
 name: Deploy
 
@@ -124,7 +124,7 @@ jobs:
           for app in api web; do gunzip -c "image-$app/image-$app.tar.gz" | docker load; done
           cat image-*/image-size.txt | tee image-sizes.txt
 
-      - name: Chạy thử deploy.sh (2 lần) + kiểm tra HTTP, WebSocket, HTTPS, bí mật
+      - name: Chạy thử deploy.sh (2 lần) sau cổng vào chung + kiểm tra HTTPS, WebSocket, cô lập, bí mật
         env:
           API_IMAGE: ${{ env.REGISTRY }}/jobnph-api:${{ github.sha }}
           WEB_IMAGE: ${{ env.REGISTRY }}/jobnph-web:${{ github.sha }}
