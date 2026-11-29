@@ -9,21 +9,22 @@ Docker gói **ứng dụng + mọi thứ nó cần** thành một **image**. Ch�
 |---|---|
 | **Image** — bản đóng gói, chỉ đọc | `ghcr.io/phuhuy04/jobnph-api:<sha>` |
 | **Container** — một lần chạy image | `jobnph-api-1` trên VM |
-| **Volume** — ổ đĩa sống lâu hơn container | `pgdata` (dữ liệu Postgres), `uploads` (CV, logo), `certs` (chứng chỉ HTTPS) |
+| **Volume** — ổ đĩa sống lâu hơn container | `pgdata` (dữ liệu Postgres), `uploads` (CV, logo) |
 | **Network** — mạng nội bộ giữa các container | `api` gọi `postgres:5432` bằng tên, người ngoài không thấy |
 
-## 4 container của JobNPH (`infra/docker-compose.prod.yml`)
+## 3 container của JobNPH (`infra/docker-compose.prod.yml`) sau cổng vào chung
 
 ```mermaid
 flowchart LR
-  I((Internet)) -- 80/443 --> W[web<br/>Nginx + file React]
-  W -- /api, /socket.io, /uploads, /docs --> A[api<br/>NestJS]
+  I((Internet)) -- 80/443 --> E[edge-caddy<br/>cổng vào chung, HTTPS<br/>repo nph-server]
+  E -- mạng edge: jobnph-web:80 --> W[web<br/>Nginx + file React]
+  W -- mạng riêng: /api, /socket.io, /uploads, /docs --> A[api<br/>NestJS]
   A --> P[(postgres)]
-  C[certbot<br/>gia hạn chứng chỉ] -. volume certs .- W
 ```
 
-- Chỉ `web` mở cổng ra ngoài (80, 443). `postgres` **không có `ports`**, chỉ các container trong cùng mạng mới gọi được.
-- Mỗi container có `mem_limit` (Postgres 1 GB, API 768 MB, web 256 MB, certbot 128 MB). Một dịch vụ bị rò bộ nhớ cũng không kéo sập cả VM, và còn chỗ cho dự án khác.
+- **Không container nào của JobNPH mở cổng ra máy.** Chỉ Caddy (cổng vào chung của cả VM, repo `nph-server`) giữ 80/443 và chuyển request theo tên miền. Nhờ vậy cùng một VM chạy được nhiều dự án, mỗi dự án một tên miền.
+- Chỉ `web` nối vào mạng chung `edge` (tên `jobnph-web`). `api` và `postgres` chỉ ở mạng riêng của JobNPH: dự án khác trên cùng máy không thấy, không gọi được.
+- Mỗi container có `mem_limit` (Postgres 1 GB, API 768 MB, web 256 MB). Một dịch vụ bị rò bộ nhớ cũng không kéo sập cả VM, và còn chỗ cho dự án khác.
 - `restart: unless-stopped`: VM khởi động lại hay container bị lỗi thì Docker tự bật lại.
 - Log giới hạn 10 MB × 3 file mỗi container, nên ổ đĩa không bao giờ đầy vì log.
 

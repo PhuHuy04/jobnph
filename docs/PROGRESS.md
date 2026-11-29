@@ -163,6 +163,7 @@
   - Thêm 2 lỗi reviewer nêu được thử tái hiện bằng test nhưng không xảy ra thật: đóng hộp thoại kéo thả khi đang lưu; mô tả rất dài trong PDF. Giữ test làm bảo vệ.
 
 ## 🔄 Đang làm
+- **Cổng vào chung (29/11, tối):** tách việc giữ cổng 80/443 + HTTPS khỏi JobNPH sang repo riêng `PhuHuy04/nph-server` (Caddy), để cùng VM chạy thêm dự án khác (tên miền, database, mạng riêng) mà không đụng JobNPH. Chờ Huy cài `/opt/nph-server` trên VM rồi merge PR (hướng dẫn trong `docs/VAN-HANH.md`).
 - **KH4:** chờ Huy merge PR #4 → GitHub Actions deploy thật lên https://jobnph.click.
 - **Rà soát cuối KH4:** reviewer độc lập tìm ra 1 lỗi nghiêm trọng: lệnh xin chứng chỉ bị entrypoint của certbot nuốt mất tham số, nên lần deploy đầu sẽ treo và web không có HTTPS. CI không thấy vì bỏ qua bước chứng chỉ. Đã sửa, kèm test đỏ trước/xanh sau. Sửa thêm: log lỗi của container không còn đăng lên bình luận công khai; apt chờ khóa dpkg. Tự phát hiện thêm 1 lỗi: Task 1 làm hỏng E2E "quên mật khẩu" của tài khoản demo, giờ chỉ production mới chặn mail `.local`.
 
@@ -199,6 +200,8 @@
 - KH4: deploy chạy lại bao nhiêu lần cũng an toàn: seed demo chỉ lần đầu, `.env` giữ nguyên, mật khẩu admin luôn đặt lại theo `.env`.
 - KH4: không bật `ufw` (ảnh Oracle đã dùng iptables). Không mở IPv6 trong Nginx (container Docker không có IPv6).
 - KH4: proxy của máy Claude chặn đẩy tag, nên không chạy thử deploy thật trước khi merge được. Mọi thứ khác đã chạy thử y hệt trên runner CI (deploy 2 lần, HTTPS tự ký).
+
+- Cổng vào chung: Caddy (không phải Traefik/Nginx) vì tự lo HTTPS cho mọi tên miền với vài dòng cấu hình, không cần certbot. Mỗi dự án tự cài 1 file `sites/<tên>.caddy`; `site.sh` kiểm tra toàn bộ cấu hình trước khi nạp. Chỉ `web` của JobNPH vào mạng chung `edge`; `api`/`postgres` ở mạng riêng. Nginx thêm `real_ip` để rate limit vẫn theo IP thật. Volume chứng chỉ cũ (`jobnph_certs`) giữ lại để quay về được.
 
 ## 🗂️ Việc nhỏ để sau (reviewer gợi ý, chưa ảnh hưởng người dùng)
 **Từ rà soát KH3:**

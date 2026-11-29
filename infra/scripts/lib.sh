@@ -5,17 +5,16 @@
 APP_DIR=${APP_DIR:-/opt/jobnph}
 ENV_FILE="$APP_DIR/.env"
 COMPOSE_FILE="$APP_DIR/infra/docker-compose.prod.yml"
+# Cổng vào chung của máy (repo PhuHuy04/nph-server): giữ 80/443 + HTTPS cho mọi dự án.
+EDGE_HOME=${EDGE_HOME:-/opt/nph-server}
+# shellcheck disable=SC2034  # dùng trong deploy.sh
+EDGE_SITE="$EDGE_HOME/scripts/site.sh"
 
 log() { printf '[jobnph %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 die() { log "LỖI: $*" >&2; exit 1; }
 
 # Gọi docker compose với đúng project/file/biến môi trường.
 dc() { docker compose -p jobnph -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"; }
-
-# Chạy lệnh certbot một lần. Service "certbot" trong compose có entrypoint là vòng lặp gia hạn,
-# và `docker compose run` chỉ thay COMMAND chứ không thay entrypoint → phải ghi đè --entrypoint,
-# nếu không các tham số (certonly ...) bị bỏ qua và lệnh treo 12 giờ.
-certbot_run() { dc run --rm --no-deps --entrypoint certbot certbot "$@"; }
 
 # Khi deploy lỗi: log đầy đủ của container (có thể chứa email người dùng, IP) chỉ lưu trên VM
 # (quyền 600). Ra màn hình — tức là log GitHub Actions và bình luận commit công khai — chỉ in trạng thái.
@@ -27,6 +26,8 @@ dump_debug() {
       echo "==== $(date -u) ===="
       dc ps
       dc logs --no-color --tail 200 api web
+      echo "==== cổng vào (edge-caddy) ===="
+      docker logs --tail 80 edge-caddy
     } 2>&1 | redact > "$file"
   )
   log "---- docker compose ps ----"

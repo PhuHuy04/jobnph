@@ -3,13 +3,18 @@
 # Chạy lại bao nhiêu lần cũng an toàn (idempotent):
 #   - chưa có Docker → cài; chưa có .env → sinh bí mật; đã có → GIỮ NGUYÊN
 #   - seed dữ liệu demo CHỈ lần đầu; luôn đặt mật khẩu admin theo .env
-#   - chưa có chứng chỉ HTTPS → xin Let's Encrypt
+#   - cài/cập nhật site jobnph vào cổng vào chung (Caddy của repo nph-server lo HTTPS)
+#
+# Cần có cổng vào chung trên VM TRƯỚC (một lần):
+#   sudo git clone https://github.com/PhuHuy04/nph-server /opt/nph-server && sudo /opt/nph-server/scripts/install.sh
+# Chưa có → script dừng ngay từ đầu, không đụng vào bản đang chạy.
 #
 # Biến đầu vào (môi trường, hoặc dòng KEY=VALUE qua stdin khi gọi với --env-stdin):
 #   API_IMAGE, WEB_IMAGE, DOMAIN   (bắt buộc)
 #   SMTP_USER, SMTP_PASS           (Gmail gửi mail; thiếu thì web vẫn chạy nhưng không gửi được mail)
 #   GHCR_USER, GHCR_TOKEN          (đăng nhập GHCR để kéo image)
-#   APP_DIR (mặc định /opt/jobnph), SKIP_CERT=1, SKIP_SYSTEM=1, PULL_POLICY=missing (dùng khi chạy thử trên CI)
+#   APP_DIR (mặc định /opt/jobnph), EDGE_HOME (mặc định /opt/nph-server)
+#   TLS_INTERNAL=1, SKIP_SYSTEM=1, PULL_POLICY=missing (dùng khi chạy thử trên CI: chứng chỉ tự ký của Caddy)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -31,6 +36,8 @@ SMTP_USER=${SMTP_USER:-}
 SMTP_PASS=${SMTP_PASS:-}
 SMTP_PASS=${SMTP_PASS// /}   # App Password Gmail hay được copy kèm dấu cách: "abcd efgh ..."
 [ -f "$COMPOSE_FILE" ] || die "Không thấy $COMPOSE_FILE"
+[[ $DOMAIN =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || die "DOMAIN không hợp lệ: $DOMAIN"
+SITE_TEMPLATE="$APP_DIR/infra/edge/site.caddy.template"
 
 # ---------- 1. Hệ thống: Docker, fail2ban, tự cập nhật bảo mật ----------
 install_system() {
@@ -127,8 +134,30 @@ wait_health() {
   return 1
 }
 
+# ---------- 4. Cổng vào chung (repo nph-server) ----------
+# JobNPH không giữ cổng 80/443. Thiếu cổng vào thì dừng TRƯỚC khi đụng vào container đang chạy,
+# nếu không web cũ bị thay bằng web không có cổng → trang sập.
+require_edge() {
+  if [ ! -x "$EDGE_SITE" ]; then
+    die "Chưa cài cổng vào chung ($EDGE_SITE). Chạy một lần trên VM:
+    sudo git clone https://github.com/PhuHuy04/nph-server $EDGE_HOME && sudo $EDGE_HOME/scripts/install.sh
+  Bản JobNPH đang chạy chưa bị thay đổi."
+  fi
+}
+
+# Điền tên miền vào site.caddy.template rồi cài vào Caddy. site.sh kiểm tra cấu hình trước khi
+# nạp (sai thì giữ bản cũ) và tự bật Caddy nếu nó chưa chạy (lần đầu chuyển sang cổng vào chung).
+install_site() {
+  local file="$APP_DIR/edge-site.caddy" tls=""
+  [ "${TLS_INTERNAL:-0}" = "1" ] && tls="tls internal"
+  sed -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__TLS__/$tls/" "$SITE_TEMPLATE" > "$file.tmp"
+  mv "$file.tmp" "$file"
+  "$EDGE_SITE" install jobnph "$file"
+}
+
 main() {
   [ "${SKIP_SYSTEM:-0}" = "1" ] || install_system
+  require_edge
   ensure_env
 
   if [ -n "${GHCR_TOKEN:-}" ]; then
@@ -138,6 +167,7 @@ main() {
 
   log "Kéo image: $API_IMAGE, $WEB_IMAGE"
   dc pull --quiet --policy "${PULL_POLICY:-always}"
+  "$EDGE_SITE" ensure-network
 
   log "Khởi động Postgres…"
   dc up -d --wait postgres
@@ -161,23 +191,16 @@ main() {
     die "Dịch vụ không khỏe sau 180 giây"
   fi
 
-  local health_url curl_args=()
-  if [ "${SKIP_CERT:-0}" = "1" ]; then
-    health_url="http://localhost/api/v1/health"
-  else
-    if ! dc run --rm --no-deps --entrypoint sh certbot -c "test -s /etc/letsencrypt/live/$DOMAIN/fullchain.pem"; then
-      log "Chưa có chứng chỉ HTTPS → xin Let's Encrypt cho $DOMAIN và www.$DOMAIN…"
-      local email_args=(--register-unsafely-without-email)
-      if [ -n "$SMTP_USER" ]; then email_args=(--email "$SMTP_USER"); fi
-      certbot_run certonly --webroot -w /var/www/certbot \
-        -d "$DOMAIN" -d "www.$DOMAIN" "${email_args[@]}" \
-        --agree-tos --non-interactive --no-eff-email
-      dc restart web
-    fi
-    # Gọi qua 127.0.0.1 nhưng vẫn kiểm chứng chỉ đúng tên miền.
-    health_url="https://$DOMAIN/api/v1/health"
-    curl_args=(--resolve "$DOMAIN:443:127.0.0.1")
+  log "Cài site $DOMAIN vào cổng vào chung…"
+  if ! install_site; then
+    dump_debug
+    die "Không cài được site vào cổng vào chung"
   fi
+
+  # Đi đúng đường của người dùng: Caddy (HTTPS, cổng 443) → web → api. Gọi qua 127.0.0.1 nhưng vẫn
+  # kiểm chứng chỉ đúng tên miền. Lần đầu Caddy cần vài giây để xin chứng chỉ Let's Encrypt.
+  local health_url="https://$DOMAIN/api/v1/health" curl_args=(--resolve "$DOMAIN:443:127.0.0.1")
+  [ "${TLS_INTERNAL:-0}" = "1" ] && curl_args+=(-k)
 
   if ! wait_health "$health_url" "${curl_args[@]}"; then
     dump_debug

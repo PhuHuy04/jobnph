@@ -1,0 +1,30 @@
+# Nginx của JobNPH: phục vụ file React + chuyển /api, /socket.io... sang NestJS.
+# Chỉ nói HTTP. HTTPS, chứng chỉ, chuyển http→https và www→gốc do cổng vào chung (Caddy,
+# repo nph-server) lo; Caddy gọi vào đây qua mạng Docker "edge" bằng tên jobnph-web:80.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# Giao thức gốc của người dùng. Caddy luôn gửi "https"; gọi thẳng (healthcheck, test) thì là http.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+    set $api_upstream ${API_UPSTREAM};
+    include /etc/nginx/snippets/common.conf;
+    include /etc/nginx/snippets/security-headers.conf;
+
+    # Cho healthcheck của Docker.
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
+
+    include /etc/nginx/snippets/app-locations.conf;
+}

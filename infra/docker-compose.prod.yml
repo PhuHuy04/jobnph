@@ -2,6 +2,14 @@
 # infra/scripts/deploy.sh gọi nó với đúng tham số:
 #   docker compose -p jobnph -f infra/docker-compose.prod.yml --env-file .env ...
 # Biến ${...} lấy từ /opt/jobnph/.env (sinh tự động trên VM, không nằm trong git).
+#
+# JobNPH chạy SAU cổng vào chung của máy (repo PhuHuy04/nph-server, cài ở /opt/nph-server):
+#   Internet → Caddy "edge-caddy" (giữ 80/443, lo HTTPS) → mạng "edge" → web (Nginx) → api → postgres
+# - Không service nào ở đây mở cổng ra máy (không có "ports"). Thêm dự án khác không đụng tới JobNPH.
+# - Chỉ "web" nối vào mạng chung "edge", với tên riêng "jobnph-web". api và postgres chỉ ở mạng
+#   riêng của JobNPH ("default") → dự án khác trên cùng máy không nhìn thấy.
+# - Dùng tên có tiền tố (jobnph-web, jobnph-api) vì web ở 2 mạng: gọi "api" trần có thể trúng
+#   một container tên "api" của dự án khác trên mạng edge.
 
 x-logging: &logging
   driver: json-file
@@ -35,6 +43,9 @@ services:
     env_file: ../.env
     volumes:
       - uploads:/data/uploads
+    networks:
+      default:
+        aliases: [jobnph-api]
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,14 +56,12 @@ services:
     image: ${WEB_IMAGE:?Thiếu WEB_IMAGE}
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN:?Thiếu DOMAIN}
-      API_UPSTREAM: api:3000
-    ports:
-      - '80:80'
-      - '443:443'
-    volumes:
-      - certs:/etc/letsencrypt
-      - acme:/var/www/certbot
+      API_UPSTREAM: jobnph-api:3000
+    # Không có "ports": Caddy của cổng vào gọi vào qua mạng edge (reverse_proxy jobnph-web:80).
+    networks:
+      default:
+      edge:
+        aliases: [jobnph-web]
     depends_on:
       api:
         condition: service_healthy
@@ -64,20 +73,11 @@ services:
     mem_limit: 256m
     logging: *logging
 
-  # Gia hạn chứng chỉ Let's Encrypt: thử 12 giờ/lần (chỉ thực sự gia hạn khi còn < 30 ngày).
-  # Nginx (web) tự reload 6 giờ/lần để nhận chứng chỉ mới.
-  certbot:
-    image: certbot/certbot:latest
-    restart: unless-stopped
-    entrypoint: ['/bin/sh', '-c', 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done']
-    volumes:
-      - certs:/etc/letsencrypt
-      - acme:/var/www/certbot
-    mem_limit: 128m
-    logging: *logging
+networks:
+  edge:
+    external: true   # mạng chung của máy, tạo bởi /opt/nph-server/scripts/site.sh ensure-network
+    name: edge
 
 volumes:
   pgdata:
   uploads:
-  certs:
-  acme:
