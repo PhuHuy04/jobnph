@@ -50,6 +50,7 @@ npm run dev -w apps/web                                # Web: http://localhost:5
 |---|---|
 | Database, index | `01-database-va-index` |
 | Backend | `02-nestjs-cau-truc` → `03-xac-thuc-jwt-refresh` → `04-phan-quyen` → `05-tin-tuyen-dung-va-tim-kiem` → `06-ung-tuyen-va-transaction` → `07-upload-file` |
+| Lớp 2 (cả 2 phía) | `08-realtime-thong-bao` (Socket.IO, chỉ đẩy sau commit) · `12-cv-builder` (dựng PDF có dấu tiếng Việt) |
 | Frontend | `09-frontend-cau-truc` → `10-tanstack-query-zustand` → `11-form-va-validation` |
 | Test (cả 2 phía) | `13-test` |
 

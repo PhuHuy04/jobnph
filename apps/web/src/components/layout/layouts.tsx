@@ -37,6 +37,7 @@ export function DashboardLayout({ role }: { role: UserRole }) {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to.split('/').length === 2} // "/nha-tuyen-dung" (Tổng quan) chỉ sáng khi đúng trang đó
                 className={({ isActive }) =>
                   cn(
                     'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap',

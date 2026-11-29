@@ -7,12 +7,15 @@ import { searchJobs } from '@/api/endpoints/jobs';
 import { apiStatus } from '@/api/errors';
 import { qk } from '@/api/query-keys';
 import { CompanyLogo } from '@/components/shared/company-logo';
+import { FollowButton } from '@/components/shared/follow-button';
+import { Stars } from '@/components/shared/stars';
 import { JobCard } from '@/components/shared/job-card';
 import { Card } from '@/components/ui/card';
 import { Pagination } from '@/components/ui/pagination';
 import { RichText } from '@/components/ui/rich-text';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { labels } from '@/lib/labels';
+import { CompanyReviews } from './company-reviews';
 import { NotFoundPage } from './not-found-page';
 
 export function CompanyDetailPage() {
@@ -44,6 +47,10 @@ export function CompanyDetailPage() {
           <div className="flex-1">
             <h1 className="text-2xl font-bold text-slate-900">{c.name}</h1>
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+              {c.ratingCount > 0 && (
+                <span className="flex items-center gap-1"><Stars value={c.ratingAvg} /> {c.ratingAvg.toFixed(1)} ({c.ratingCount} đánh giá)</span>
+              )}
+              <span>{c.followerCount.toLocaleString('vi-VN')} người theo dõi</span>
               {c.size && <span className="flex items-center gap-1"><Users className="size-4" />{labels.companySize[c.size]}</span>}
               {c.website && (
                 <a href={c.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-brand-700 hover:underline">
@@ -52,6 +59,7 @@ export function CompanyDetailPage() {
               )}
             </div>
           </div>
+          <FollowButton companyId={c.id} />
         </div>
       </div>
 
@@ -76,6 +84,7 @@ export function CompanyDetailPage() {
               </div>
             )}
           </section>
+          <CompanyReviews company={c} />
         </div>
         <aside>
           <Card>

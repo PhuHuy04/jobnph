@@ -2,8 +2,11 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ApplicationStatus } from '../src/common/enums.js';
-import { runBigSeed } from '../src/database/seeds/big.seed.js';
-import { DEMO_PASSWORD, runDemoSeed } from '../src/database/seeds/demo.seed.js';
+import { BIG_MARK, runBigSeed } from '../src/database/seeds/big.seed.js';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { cleanupDemo, DEMO_PASSWORD, runDemoSeed } from '../src/database/seeds/demo.seed.js';
+import { CvBuilderDataDto } from '../src/modules/cvs/dto/cv-builder.dto.js';
 import { canTransitionApplication } from '../src/modules/applications/application-status.machine.js';
 import { bearer } from './utils/auth.js';
 import { resetDb } from './utils/db.js';
@@ -81,6 +84,45 @@ describe('Seed dữ liệu demo (e2e)', () => {
     expect(r.u).toBe(1 + 200 + 5000);
   }, 120_000);
 
+  it('Lớp 2: điểm mọi công ty khớp đánh giá chưa ẩn; có ẩn danh + bị ẩn; có theo dõi', async () => {
+    const [bad] = await ds.query(`
+      SELECT count(*)::int AS n FROM companies c
+      LEFT JOIN LATERAL (SELECT count(*)::int AS cnt, coalesce(round(avg(rating)::numeric, 1), 0) AS av
+                         FROM company_reviews r WHERE r.company_id = c.id AND NOT r.is_hidden AND r.deleted_at IS NULL) x ON true
+      WHERE c.rating_count <> x.cnt OR c.rating_avg <> x.av`);
+    expect(bad.n).toBe(0);
+    const [r] = await ds.query(`SELECT count(*)::int AS total, count(*) FILTER (WHERE is_anonymous)::int AS anon,
+      count(*) FILTER (WHERE is_hidden)::int AS hidden FROM company_reviews`);
+    expect(r.total).toBeGreaterThan(1000);
+    expect(r.anon).toBeGreaterThan(0);
+    expect(r.hidden).toBeGreaterThan(0);
+    const [f] = await ds.query(`SELECT count(*)::int AS n FROM company_follows`);
+    expect(f.n).toBeGreaterThan(2000);
+    // hồ sơ trải ra ~90 ngày để dashboard có hình
+    const [span] = await ds.query(`SELECT extract(day FROM now() - min(created_at))::int AS days FROM applications`);
+    expect(span.days).toBeGreaterThan(60);
+  });
+
+  it('Lớp 2: ntd1 có lịch phỏng vấn sắp tới; mọi lịch thuộc hồ sơ đang/đã qua vòng phỏng vấn; uv1 có CV online hợp lệ', async () => {
+    const ntd = (await login('ntd1@jobnph.local')).body.accessToken;
+    const iv = await http().get('/api/v1/employer/interviews').set(bearer(ntd));
+    expect(iv.status).toBe(200);
+    expect(iv.body.items.length).toBeGreaterThan(0);
+    const [wrong] = await ds.query(`SELECT count(*)::int AS n FROM interviews i JOIN applications a ON a.id = i.application_id
+      WHERE a.status NOT IN ('INTERVIEW','OFFERED','HIRED','REJECTED','WITHDRAWN')`);
+    expect(wrong.n).toBe(0);
+
+    const uv = (await login('uv1@jobnph.local')).body.accessToken;
+    const cvs = await http().get('/api/v1/cvs').set(bearer(uv));
+    const builder = cvs.body.find((c: { type: string }) => c.type === 'BUILDER');
+    expect(builder).toBeTruthy();
+    const detail = await http().get(`/api/v1/cvs/${builder.id}`).set(bearer(uv));
+    const dto = plainToInstance(CvBuilderDataDto, detail.body.builderData);
+    expect(await validate(dto, { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
+    const file = await http().get(`/api/v1/cvs/${builder.id}/file`).set(bearer(uv)).buffer(true);
+    expect(file.status).toBe(200);
+  });
+
   it('seed lớn (thu nhỏ để test) chạy được và giữ dữ liệu hợp lệ', async () => {
     const before = (await ds.query(`SELECT count(*)::int AS n FROM users`))[0].n;
     await runBigSeed(ds, { companies: 30, candidates: 2000, batch: 500 });
@@ -92,4 +134,13 @@ describe('Seed dữ liệu demo (e2e)', () => {
     );
     expect(bad).toBe(0);
   }, 120_000);
+
+  it('cleanupDemo xóa sạch dữ liệu Lớp 2 của demo (đặt cuối vì xóa seed)', async () => {
+    await cleanupDemo(ds, BIG_MARK); // dữ liệu seed lớn dùng ngành nghề demo → dọn trước
+    await cleanupDemo(ds);
+    const [r] = await ds.query(`SELECT (SELECT count(*)::int FROM company_reviews) AS reviews,
+      (SELECT count(*)::int FROM company_follows) AS follows, (SELECT count(*)::int FROM interviews) AS interviews,
+      (SELECT count(*)::int FROM cvs WHERE type = 'BUILDER') AS builders`);
+    expect(r).toEqual({ reviews: 0, follows: 0, interviews: 0, builders: 0 });
+  }, 60_000);
 });

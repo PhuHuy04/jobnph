@@ -10,6 +10,42 @@ export const StatusHistory = z.object({
 });
 export type StatusHistory = z.infer<typeof StatusHistory>;
 
+/** Lịch phỏng vấn của 1 hồ sơ (backend: interview-view.ts). */
+export const Interview = z.object({
+  id: z.number().int(),
+  applicationId: z.number().int(),
+  scheduledAt: IsoDateTime,
+  durationMinutes: z.number().int(),
+  mode: z.enum(['ONSITE', 'ONLINE']),
+  locationOrLink: z.string(),
+  note: z.string().nullable(),
+  status: z.enum(['SCHEDULED', 'CANCELLED']),
+  cancelReason: z.string().nullable(),
+  createdAt: IsoDateTime,
+  modifiedAt: IsoDateTime.nullable(),
+});
+export type Interview = z.infer<typeof Interview>;
+
+const InterviewBase = Interview.pick({ id: true, applicationId: true, scheduledAt: true, durationMinutes: true, mode: true, locationOrLink: true, note: true, status: true, cancelReason: true });
+
+/** GET /employer/interviews — lịch của công ty. */
+export const EmployerInterviewItem = InterviewBase.extend({
+  application: z.object({ id: z.number().int(), status: ApplicationStatus }),
+  job: z.object({ id: z.number().int(), title: z.string() }),
+  candidate: z.object({ fullName: z.string() }),
+});
+export type EmployerInterviewItem = z.infer<typeof EmployerInterviewItem>;
+export const EmployerInterviews = z.object({ items: z.array(EmployerInterviewItem), meta: z.object({ from: YmdDate, to: YmdDate }) });
+export type EmployerInterviews = z.infer<typeof EmployerInterviews>;
+
+/** GET /interviews/mine — lịch sắp tới của ứng viên. */
+export const MyInterviewItem = InterviewBase.extend({
+  job: z.object({ id: z.number().int(), title: z.string(), slug: z.string() }),
+  company: z.object({ name: z.string(), slug: z.string() }),
+});
+export const MyInterviews = z.object({ items: z.array(MyInterviewItem) });
+export type MyInterviews = z.infer<typeof MyInterviews>;
+
 /** Hồ sơ của ứng viên (GET /applications/mine). */
 export const MyApplication = z.object({
   id: z.number().int(),
@@ -23,7 +59,7 @@ export const MyApplication = z.object({
 });
 export type MyApplication = z.infer<typeof MyApplication>;
 
-export const MyApplicationDetail = MyApplication.extend({ history: z.array(StatusHistory) });
+export const MyApplicationDetail = MyApplication.extend({ history: z.array(StatusHistory), interviews: z.array(Interview) });
 export type MyApplicationDetail = z.infer<typeof MyApplicationDetail>;
 
 /** Một dòng trong bảng ứng viên theo tin (NTD). */
@@ -73,6 +109,7 @@ export const EmployerApplicationDetail = z.object({
     avatarUrl: z.string().nullable(),
   }),
   history: z.array(StatusHistory),
+  interviews: z.array(Interview),
 });
 export type EmployerApplicationDetail = z.infer<typeof EmployerApplicationDetail>;
 

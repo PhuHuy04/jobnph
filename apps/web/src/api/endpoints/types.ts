@@ -73,3 +73,12 @@ export type ApplicationParams = PageParams & { status?: ApplicationStatus };
 export type AdminCompanyParams = CompanySearchParams & { status?: CompanyVerifyStatus };
 export type AdminUserParams = PageParams & { role?: UserRole; status?: UserStatus; q?: string };
 export type CategoryBody = { name: string; parentId?: number | null; sortOrder?: number };
+
+/** POST /employer/applications/:id/interviews (scheduledAt là ISO UTC). */
+export type InterviewBody = {
+  scheduledAt: string;
+  durationMinutes: number;
+  mode: 'ONSITE' | 'ONLINE';
+  locationOrLink: string;
+  note?: string;
+};

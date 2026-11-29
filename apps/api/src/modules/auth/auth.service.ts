@@ -109,7 +109,7 @@ export class AuthService {
     await this.ds.getRepository(User).update(user.id, { lastLoginAt: user.lastLoginAt });
     const refresh = await this.tokens.issue(user.id, meta);
     return {
-      accessToken: await this.signAccess(user),
+      accessToken: await this.signAccess(user, refresh.row.familyId),
       refreshToken: refresh.token,
       user: this.toPublic(user),
     };
@@ -125,7 +125,7 @@ export class AuthService {
         throw new UnauthorizedException('Tài khoản không khả dụng');
       }
       return {
-        accessToken: await this.signAccess(user),
+        accessToken: await this.signAccess(user, next.familyId),
         refreshToken: next.token,
         user: this.toPublic(user),
       };
@@ -185,8 +185,9 @@ export class AuthService {
     await this.tokens.revokeAllForUser(row.userId); // đăng xuất mọi thiết bị
   }
 
-  private signAccess(user: User) {
-    return this.jwt.signAsync({ sub: user.id, role: user.role });
+  /** `sid` = id phiên (family của refresh token) → đăng xuất phiên nào thì ngắt đúng socket của phiên đó. */
+  private signAccess(user: User, sid: string) {
+    return this.jwt.signAsync({ sub: user.id, role: user.role, sid });
   }
 
   private async sendVerification(user: User) {

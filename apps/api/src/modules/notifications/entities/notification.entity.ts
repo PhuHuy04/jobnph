@@ -6,7 +6,11 @@ export type NotificationType =
   | 'COMPANY_VERIFIED'
   | 'COMPANY_REJECTED'
   | 'JOB_APPROVED'
-  | 'JOB_REJECTED';
+  | 'JOB_REJECTED'
+  | 'INTERVIEW_SCHEDULED'
+  | 'INTERVIEW_UPDATED'
+  | 'INTERVIEW_CANCELLED'
+  | 'FOLLOWED_COMPANY_NEW_JOB';
 
 @Entity('notifications')
 export class Notification {

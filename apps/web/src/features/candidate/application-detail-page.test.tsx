@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../../test/msw/server';
 import { renderWithProviders } from '../../../test/render';
-import { candidateUser, myApplication } from '../../../test/fixtures';
+import { candidateUser, interview, myApplication } from '../../../test/fixtures';
 import { useAuthStore } from '@/stores/auth-store';
 import { ApplicationDetailPage } from './application-detail-page';
 
@@ -44,5 +44,14 @@ describe('Chi tiết hồ sơ đã nộp (ứng viên)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Rút hồ sơ' }));
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận rút' }));
     await vi.waitFor(() => expect(withdrawn).toBe(1));
+  });
+
+  it('có lịch phỏng vấn → hiện giờ VN, link online bấm được; không có lịch → không hiện khung', async () => {
+    server.use(http.get('/api/v1/applications/mine/:id', () => HttpResponse.json(myApplication({ status: 'INTERVIEW', interviews: [interview({ applicationId: 55 })] }))));
+    renderWithProviders(<ApplicationDetailPage />, { route: '/ung-vien/viec-da-ung-tuyen/55', path: '/ung-vien/viec-da-ung-tuyen/:id' });
+    expect(await screen.findByRole('heading', { name: 'Lịch phỏng vấn' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'https://meet.google.com/abc-defg-hij' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByText(/09:00, .* · 45 phút/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Dời lịch' })).not.toBeInTheDocument();
   });
 });

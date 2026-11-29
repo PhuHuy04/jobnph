@@ -13,3 +13,11 @@ describe('addDays', () => {
   it('cộng qua tháng', () => expect(addDays('2026-11-28', 5)).toBe('2026-12-03'));
   it('trừ ngày', () => expect(addDays('2026-03-01', -1)).toBe('2026-02-28'));
 });
+
+describe('formatVnDateTime', () => {
+  it('đổi sang giờ VN (UTC+7), định dạng HH:mm, dd/MM/yyyy', async () => {
+    const { formatVnDateTime } = await import('./vn-date.js');
+    expect(formatVnDateTime(new Date('2026-12-01T02:00:00Z'))).toBe('09:00, 01/12/2026');
+    expect(formatVnDateTime(new Date('2026-11-30T17:30:00Z'))).toBe('00:30, 01/12/2026');
+  });
+});

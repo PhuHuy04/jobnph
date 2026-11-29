@@ -10,3 +10,11 @@ export async function createTestApp(): Promise<INestApplication> {
   await app.init();
   return app;
 }
+
+/** App thật lắng nghe 1 cổng ngẫu nhiên (cần cho test Socket.IO). Trả về URL gốc http://127.0.0.1:<port>. */
+export async function createListeningApp(): Promise<{ app: INestApplication; url: string }> {
+  const app = await createTestApp();
+  await app.listen(0, '127.0.0.1');
+  const addr = app.getHttpServer().address() as { port: number };
+  return { app, url: `http://127.0.0.1:${addr.port}` };
+}

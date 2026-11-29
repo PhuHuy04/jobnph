@@ -1,10 +1,10 @@
 import { api } from '../client';
-import type { ApplicantsPage, EmployerApplicationDetail } from '../schemas/applications';
+import type { ApplicantsPage, EmployerApplicationDetail, EmployerInterviews, Interview } from '../schemas/applications';
 import type { Paginated } from '../schemas/common';
 import type { MyCompany } from '../schemas/companies';
 import type { ApplicationStatus } from '../schemas/enums';
 import type { EmployerJobDetail, EmployerJobRow } from '../schemas/jobs';
-import type { AddressBody, ApplicationParams, CompanyBody, CreateCompanyBody, EmployerJobParams, JobBody } from './types';
+import type { AddressBody, ApplicationParams, CompanyBody, CreateCompanyBody, EmployerJobParams, InterviewBody, JobBody } from './types';
 
 const upload = (path: string, file: File) => {
   const fd = new FormData();
@@ -43,3 +43,13 @@ export const changeStatus = (id: number, status: ApplicationStatus, note?: strin
 export const saveNote = (id: number, note: string) =>
   api.patch(`/employer/applications/${id}/note`, { note }).then((r) => r.data);
 export const applicationCvPath = (id: number) => `/employer/applications/${id}/cv`;
+
+// Phỏng vấn
+export const scheduleInterview = (applicationId: number, body: InterviewBody) =>
+  api.post<Interview>(`/employer/applications/${applicationId}/interviews`, body).then((r) => r.data);
+export const updateInterview = (id: number, body: Partial<InterviewBody>) =>
+  api.patch<Interview>(`/employer/interviews/${id}`, body).then((r) => r.data);
+export const cancelInterview = (id: number, reason: string) =>
+  api.post<Interview>(`/employer/interviews/${id}/cancel`, { reason }).then((r) => r.data);
+export const getEmployerInterviews = (params: { from?: string; to?: string } = {}) =>
+  api.get<EmployerInterviews>('/employer/interviews', { params }).then((r) => r.data);

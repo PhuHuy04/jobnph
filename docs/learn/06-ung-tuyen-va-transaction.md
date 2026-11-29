@@ -69,8 +69,20 @@ Chỉ kiểm tra bằng code là **không đủ**. JobNPH có ràng buộc `UNIQ
 
 ## 5. Lịch sử và thông báo
 - `application_status_history`: mỗi lần đổi trạng thái là một dòng (ai đổi, từ gì sang gì, ghi chú, lúc nào) → ứng viên xem được dòng thời gian hồ sơ.
-- Thông báo lưu trong bảng `notifications` (Kế hoạch 3 sẽ đẩy realtime qua Socket.IO). API: `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/:id/read`, `POST /notifications/read-all`.
+- Thông báo lưu trong bảng `notifications` và được đẩy realtime qua Socket.IO **sau khi transaction commit** (xem `08-realtime-thong-bao.md`). API: `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/:id/read`, `POST /notifications/read-all`.
 - `employer_note` là ghi chú **nội bộ** của NTD — API của ứng viên không trả trường này.
+
+## 5b. Hẹn phỏng vấn (Lớp 2) — `src/modules/interviews/`
+- Chỉ hẹn được hồ sơ **Phù hợp** hoặc đang **Phỏng vấn** (vòng 2, vòng 3…). Luật nằm trong `interview-rules.ts` có unit test:
+  - giờ hẹn phải sau hiện tại ít nhất 30 phút và trong vòng 60 ngày;
+  - hình thức online thì cần link http(s); tại chỗ thì cần địa chỉ 5–255 ký tự.
+- Hồ sơ đang **Phù hợp** mà hẹn phỏng vấn: trong **cùng một transaction** (khóa dòng hồ sơ), hệ thống:
+  1. chuyển hồ sơ sang `INTERVIEW`;
+  2. ghi lịch sử "Hẹn phỏng vấn";
+  3. tạo lịch;
+  4. gửi **đúng 1** thông báo `INTERVIEW_SCHEDULED`. Thông báo này kèm giờ VN, ví dụ "09:30, 02/12/2026 (Online)". Không gửi thêm thông báo "đổi trạng thái" để tránh báo trùng.
+- Hồ sơ bị **từ chối** hoặc ứng viên **rút**: `setStatus` tự hủy mọi lịch **sắp tới** của hồ sơ, ngay trong transaction đổi trạng thái. Lý do hủy ghi rõ "Hồ sơ đã bị từ chối" / "Ứng viên đã rút hồ sơ".
+- Chỉ dời hoặc hủy được lịch còn hiệu lực và chưa diễn ra. Mỗi lần dời hoặc hủy đều báo ứng viên (hủy thì kèm lý do).
 
 ## 6. Ai được xem gì?
 | Hành động | Điều kiện | Sai thì |

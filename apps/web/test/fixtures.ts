@@ -10,6 +10,7 @@ export const page = <T,>(items: T[], over: Partial<{ page: number; limit: number
 });
 
 import type { JobCard, JobDetail } from '@/api/schemas/jobs';
+import type { Interview } from '@/api/schemas/applications';
 import type { Category, Province } from '@/api/schemas/catalog';
 
 export const provinces: Province[] = [
@@ -93,8 +94,20 @@ export const myApplication = (over: Partial<MyApplicationDetail> = {}): MyApplic
   job: { id: 101, title: 'Kế toán tổng hợp', slug: 'ke-toan-tong-hop-101', status: 'PUBLISHED' },
   company: { name: 'Công ty TNHH An Phát', slug: 'cong-ty-tnhh-an-phat', logoUrl: null },
   history: [{ fromStatus: null, toStatus: 'APPLIED', note: null, createdAt: '2026-11-25T10:00:00.000Z' }],
+  interviews: [],
   ...over,
 });
+
+/** Lịch phỏng vấn mẫu: mặc định online, 3 ngày nữa lúc 09:00 giờ VN. */
+export const interview = (over: Partial<Interview> = {}): Interview => {
+  const d = new Date(Date.now() + 3 * 86_400_000);
+  d.setUTCHours(2, 0, 0, 0);
+  return {
+    id: 501, applicationId: 77, scheduledAt: d.toISOString(), durationMinutes: 45, mode: 'ONLINE',
+    locationOrLink: 'https://meet.google.com/abc-defg-hij', note: 'Mang theo laptop', status: 'SCHEDULED', cancelReason: null,
+    createdAt: '2026-11-28T10:00:00.000Z', modifiedAt: null, ...over,
+  };
+};
 
 export const notification = (over: Partial<Notification> = {}): Notification => ({
   id: 900,

@@ -1,5 +1,5 @@
 import { api } from '../client';
-import type { MyApplication, MyApplicationDetail } from '../schemas/applications';
+import type { MyApplication, MyApplicationDetail, MyInterviews } from '../schemas/applications';
 import type { Paginated } from '../schemas/common';
 import type { ApplicationParams, ApplyBody } from './types';
 
@@ -11,3 +11,4 @@ export const getMyApplication = (id: number) =>
 export const withdraw = (id: number) =>
   api.post<MyApplication>(`/applications/mine/${id}/withdraw`).then((r) => r.data);
 export const getAppliedJobIds = () => api.get<number[]>('/applications/mine/job-ids').then((r) => r.data);
+export const getMyInterviews = () => api.get<MyInterviews>('/interviews/mine').then((r) => r.data);

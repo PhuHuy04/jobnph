@@ -30,7 +30,8 @@ const IMPORTANT_FIELDS = ['title', 'description', 'salaryMin', 'salaryMax', 'sal
 const RICH_FIELDS = ['description', 'requirement', 'benefit'] as const;
 export const MAX_DUE_DAYS = 90;
 
-export type JobReviewedHook = (m: EntityManager, job: Job, approved: boolean) => Promise<void>;
+/** firstPublish = lần đầu tin được đăng (duyệt lại sau khi sửa thì false). */
+export type JobReviewedHook = (m: EntityManager, job: Job, approved: boolean, info: { firstPublish: boolean }) => Promise<void>;
 
 @Injectable()
 export class JobsService {
@@ -244,6 +245,7 @@ export class JobsService {
       if (!row) throw new NotFoundException('Không tìm thấy tin tuyển dụng');
       const to = approve ? JobStatus.PUBLISHED : JobStatus.REJECTED;
       assertJobTransition(row.status, to, 'ADMIN');
+      const firstPublish = approve && row.publishedAt == null;
       if (approve) {
         if (row.dueDate && row.dueDate < vnToday()) throw new ConflictException('Tin đã quá hạn nộp, không thể duyệt');
         row.publishedAt = new Date();
@@ -254,7 +256,7 @@ export class JobsService {
       row.status = to;
       row.modifiedBy = adminId;
       await m.save(row);
-      for (const hook of this.reviewedHooks) await hook(m, row, approve);
+      for (const hook of this.reviewedHooks) await hook(m, row, approve, { firstPublish });
       return row;
     });
 

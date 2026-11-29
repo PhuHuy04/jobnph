@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAppliedJobIds } from '@/api/endpoints/applications';
+import { followCompany, getFollowedIds, unfollowCompany } from '@/api/endpoints/follows';
 import { getSavedJobIds, saveJob, unsaveJob } from '@/api/endpoints/saved-jobs';
 import { qk } from '@/api/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
@@ -36,6 +37,33 @@ export function useToggleSave() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: qk.me.savedIds });
       queryClient.invalidateQueries({ queryKey: ['me', 'saved'] });
+    },
+  });
+}
+
+/** Id các công ty ứng viên đang theo dõi. */
+export function useFollowedIds() {
+  const enabled = useIsCandidate();
+  return useQuery({ queryKey: qk.me.followIds, queryFn: getFollowedIds, enabled, select: (ids) => new Set(ids) });
+}
+
+/** Theo dõi / bỏ theo dõi công ty — optimistic như nút lưu tin. */
+export function useToggleFollow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ companyId, following }: { companyId: number; following: boolean }) =>
+      following ? unfollowCompany(companyId) : followCompany(companyId),
+    onMutate: async ({ companyId, following }) => {
+      await queryClient.cancelQueries({ queryKey: qk.me.followIds });
+      const previous = queryClient.getQueryData<number[]>(qk.me.followIds);
+      queryClient.setQueryData<number[]>(qk.me.followIds, (ids = []) => (following ? ids.filter((x) => x !== companyId) : [...ids, companyId]));
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => queryClient.setQueryData(qk.me.followIds, ctx?.previous),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: qk.me.followIds });
+      queryClient.invalidateQueries({ queryKey: ['me', 'follows'] });
+      queryClient.invalidateQueries({ queryKey: ['companies', 'detail'] }); // số người theo dõi
     },
   });
 }

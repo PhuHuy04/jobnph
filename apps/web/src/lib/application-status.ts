@@ -1,5 +1,6 @@
 import type { ApplicationStatus } from '@/api/schemas/enums';
 import type { BadgeTone } from '@/components/ui/badge';
+import { labels } from './labels';
 
 /**
  * Luật chuyển trạng thái hồ sơ ứng tuyển — SAO CHÉP từ backend
@@ -49,3 +50,12 @@ export const applicationStatusTone: Record<ApplicationStatus, BadgeTone> = {
   REJECTED: 'red',
   WITHDRAWN: 'slate',
 };
+
+/** Hẹn phỏng vấn được khi hồ sơ "Phù hợp" (tự chuyển sang Phỏng vấn) hoặc đang "Phỏng vấn" (vòng sau) — giống backend. */
+export const canScheduleInterview = (s: ApplicationStatus) => s === 'SHORTLISTED' || s === 'INTERVIEW';
+
+/** Kéo thẻ trên bảng cột: null = được thả (hoặc thả lại chỗ cũ); chuỗi = lý do không được (hiện toast). */
+export function moveError(from: ApplicationStatus, to: ApplicationStatus): string | null {
+  if (from === to || employerNextStatuses(from).includes(to)) return null;
+  return `Không thể chuyển từ ${labels.applicationStatus[from]} sang ${labels.applicationStatus[to]}`;
+}

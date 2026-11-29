@@ -19,16 +19,22 @@ export const qk = {
   companies: {
     list: (params: object) => ['companies', 'list', params] as const,
     detail: (slug: string) => ['companies', 'detail', slug] as const,
+    reviews: (slug: string, params: object) => ['companies', 'reviews', slug, params] as const,
   },
   me: {
     all: ['me'] as const,
     profile: ['me', 'profile'] as const,
     cvs: ['me', 'cvs'] as const,
+    cv: (id: number) => ['me', 'cv', id] as const,
     applications: (params: object) => ['me', 'applications', params] as const,
     application: (id: number) => ['me', 'application', id] as const,
     appliedIds: ['me', 'applied-ids'] as const,
     savedIds: ['me', 'saved-ids'] as const,
     saved: (params: object) => ['me', 'saved', params] as const,
+    interviews: ['me', 'interviews'] as const,
+    review: (companyId: number) => ['me', 'review', companyId] as const,
+    followIds: ['me', 'follow-ids'] as const,
+    follows: (params: object) => ['me', 'follows', params] as const,
   },
   notifications: {
     all: ['notifications'] as const,
@@ -42,6 +48,8 @@ export const qk = {
     job: (id: number) => ['employer', 'job', id] as const,
     applicants: (jobId: number, params: object) => ['employer', 'applicants', jobId, params] as const,
     application: (id: number) => ['employer', 'application', id] as const,
+    interviews: (params: object) => ['employer', 'interviews', params] as const,
+    stats: (days: number) => ['employer', 'stats', days] as const,
   },
   admin: {
     all: ['admin'] as const,
@@ -49,5 +57,7 @@ export const qk = {
     jobs: (params: object) => ['admin', 'jobs', params] as const,
     job: (id: number) => ['admin', 'job', id] as const,
     users: (params: object) => ['admin', 'users', params] as const,
+    reviews: (params: object) => ['admin', 'reviews', params] as const,
+    stats: (days: number) => ['admin', 'stats', days] as const,
   },
 };

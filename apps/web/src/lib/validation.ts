@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CompanySize, JobLevel, WorkType } from '@/api/schemas/enums';
-import { addDays } from './vn-date';
+import { addDays, vnLocalToIso } from './vn-date';
 
 /**
  * Schema cho FORM. Luật trùng với DTO của backend để người dùng biết lỗi ngay khi gõ,
@@ -128,3 +128,65 @@ export const addressesSchema = z.array(addressSchema).min(1, 'Cần ít nhất 1
 // ── Lý do (admin) ─────────────────────────────────────────────────────────
 export const rejectReasonSchema = z.string().trim().min(10).max(500);
 export const lockReasonSchema = z.string().trim().min(5).max(500);
+
+// ── Hẹn phỏng vấn (apps/api/src/modules/interviews/interview-rules.ts) ─────────
+const MIN_LEAD_MS = 30 * 60_000;
+const MAX_AHEAD_MS = 60 * 24 * 60 * 60_000;
+const isHttpUrl = (v: string) => {
+  try {
+    const u = new URL(v);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * `now` truyền vào để test được; ô giờ là datetime-local hiểu theo giờ VN, đầu ra là ISO UTC.
+ * `keepAt` (ISO của lịch đang sửa): giữ nguyên giờ thì bỏ qua luật "≥ 30 phút" — sát giờ vẫn sửa được link.
+ */
+export function interviewSchema(now: Date, opts: { keepAt?: string } = {}) {
+  return z
+    .object({
+      scheduledAt: z
+        .string()
+        .min(1, 'Vui lòng chọn giờ phỏng vấn')
+        .transform((v, ctx) => {
+          const iso = vnLocalToIso(v);
+          if (!iso) {
+            ctx.addIssue({ code: 'custom', message: 'Vui lòng chọn giờ phỏng vấn' });
+            return z.NEVER;
+          }
+          if (opts.keepAt && new Date(opts.keepAt).getTime() === new Date(iso).getTime()) return iso;
+          const diff = new Date(iso).getTime() - now.getTime();
+          if (diff < MIN_LEAD_MS) ctx.addIssue({ code: 'custom', message: 'Giờ phỏng vấn phải sau thời điểm hiện tại ít nhất 30 phút' });
+          else if (diff > MAX_AHEAD_MS) ctx.addIssue({ code: 'custom', message: 'Chỉ hẹn phỏng vấn trong vòng 60 ngày tới' });
+          return iso;
+        }),
+      durationMinutes: intIn(15, 480, 'Thời lượng từ 15 đến 480 phút'),
+      mode: z.enum(['ONLINE', 'ONSITE']),
+      locationOrLink: z.string().trim(),
+      note: optText(1000),
+    })
+    .superRefine((v, ctx) => {
+      if (v.mode === 'ONLINE' && !(isHttpUrl(v.locationOrLink) && v.locationOrLink.length <= 500)) {
+        ctx.addIssue({ code: 'custom', path: ['locationOrLink'], message: 'Link phỏng vấn phải bắt đầu bằng http:// hoặc https://' });
+      }
+      if (v.mode === 'ONSITE' && (v.locationOrLink.length < 5 || v.locationOrLink.length > 255)) {
+        ctx.addIssue({ code: 'custom', path: ['locationOrLink'], message: 'Địa điểm phỏng vấn phải từ 5 đến 255 ký tự' });
+      }
+    });
+}
+export type InterviewFormInput = z.input<ReturnType<typeof interviewSchema>>;
+export type InterviewFormValues = z.output<ReturnType<typeof interviewSchema>>;
+
+// ── Đánh giá công ty (apps/api/src/modules/reviews/dto/review.dto.ts) ─────────
+export const reviewSchema = z.object({
+  rating: z.number({ error: 'Vui lòng chọn số sao' }).int().min(1, 'Vui lòng chọn số sao').max(5, 'Vui lòng chọn số sao'),
+  title: z.string().trim().min(5, 'Tiêu đề từ 5 đến 120 ký tự').max(120, 'Tiêu đề từ 5 đến 120 ký tự'),
+  pros: z.string().trim().min(10, 'Ưu điểm từ 10 đến 2000 ký tự').max(2000, 'Ưu điểm từ 10 đến 2000 ký tự'),
+  cons: z.string().trim().min(10, 'Nhược điểm từ 10 đến 2000 ký tự').max(2000, 'Nhược điểm từ 10 đến 2000 ký tự'),
+  isAnonymous: z.boolean(),
+});
+export type ReviewFormInput = z.input<typeof reviewSchema>;
+export type ReviewFormValues = z.output<typeof reviewSchema>;
