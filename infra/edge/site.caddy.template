@@ -1,0 +1,16 @@
+# Site của JobNPH trên cổng vào chung (repo nph-server). deploy.sh điền __DOMAIN__ rồi cài bằng:
+#   /opt/nph-server/scripts/site.sh install jobnph <file>
+# Caddy tự xin + gia hạn chứng chỉ Let's Encrypt và tự chuyển http → https.
+
+__DOMAIN__ {
+	__TLS__
+	# Nginx của JobNPH (container web, alias jobnph-web trên mạng edge). Caddy tự xử lý WebSocket
+	# (Socket.IO) và gửi kèm X-Forwarded-For (IP thật) + X-Forwarded-Proto: https.
+	reverse_proxy jobnph-web:80
+}
+
+# www → tên miền gốc (một địa chỉ duy nhất: tốt cho cookie và SEO).
+www.__DOMAIN__ {
+	__TLS__
+	redir https://__DOMAIN__{uri} permanent
+}
