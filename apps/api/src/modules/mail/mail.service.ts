@@ -18,9 +18,12 @@ export class MailService {
   readonly outbox: MailInput[] = [];
   private readonly transporter: Transporter | null;
   private readonly from: string;
+  /** Chỉ production mới chặn địa chỉ demo; dev/E2E dùng SMTP giả nên vẫn cần nhận mail của uv1@jobnph.local... */
+  private readonly skipFake: boolean;
 
   constructor(config: ConfigService) {
     this.from = config.get('MAIL_FROM', 'JobNPH <no-reply@jobnph.local>');
+    this.skipFake = config.get('NODE_ENV') === 'production';
     if (config.get('NODE_ENV') === 'test') {
       this.transporter = null;
     } else {
@@ -41,7 +44,7 @@ export class MailService {
       this.outbox.push(input);
       return;
     }
-    if (isFakeRecipient(input.to)) {
+    if (this.skipFake && isFakeRecipient(input.to)) {
       this.outbox.push(input);
       this.logger.log(`Bỏ qua mail tới địa chỉ demo ${input.to}`);
       return;

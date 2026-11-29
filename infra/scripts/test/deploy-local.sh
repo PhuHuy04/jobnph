@@ -98,7 +98,9 @@ check "WebSocket qua HTTPS (101)" sh -c 'timeout 3 curl -sk --http1.1 -i -N -H "
 check "healthcheck web vẫn ok qua HTTP" sh -c 'curl -fsS http://localhost/nginx-health | grep -q ok'
 
 echo "== 9. certbot gọi được trực tiếp (đúng cách deploy.sh xin chứng chỉ) =="
-check "certbot_run --version trả lời trong 60 giây" sh -c ". '$APP_DIR/infra/scripts/lib.sh'; timeout 60 certbot_run --version 2>&1 | grep -qi certbot"
+# lib.sh dùng cú pháp bash (mảng) → nạp bằng bash; timeout không gọi được hàm shell nên bọc trong bash -c.
+certbot_ok() { timeout 60 bash -c '. "$1"; certbot_run --version' _ "$APP_DIR/infra/scripts/lib.sh" 2>&1 | grep -qi certbot; }
+check "certbot_run --version trả lời trong 60 giây" certbot_ok
 
 echo "== 10. Log khi lỗi chỉ lưu trên VM, không in ra (bình luận commit là công khai) =="
 dc exec -T api sh -c 'echo "MARKER-user@example.com tu log container" > /proc/1/fd/1'

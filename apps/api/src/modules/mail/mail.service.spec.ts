@@ -3,11 +3,11 @@ import nodemailer from 'nodemailer';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from './mail.service.js';
 
-function make() {
+function make(nodeEnv = 'production') {
   const sendMail = vi.fn().mockResolvedValue({});
   vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail } as never);
   const config = new ConfigService({
-    NODE_ENV: 'production',
+    NODE_ENV: nodeEnv,
     SMTP_HOST: 'smtp.example.com',
     SMTP_PORT: 465,
     MAIL_FROM: 'JobNPH <sender@example.com>',
@@ -16,8 +16,14 @@ function make() {
 }
 
 describe('MailService (không phải môi trường test)', () => {
+  it('development (Mailpit / SMTP giả của E2E) → địa chỉ .local VẪN gửi để bắt được mail', async () => {
+    const { svc, sendMail } = make('development');
+    await svc.send({ to: 'uv2@jobnph.local', subject: 's', html: 'h' });
+    expect(sendMail).toHaveBeenCalled();
+  });
+
   it.each(['uv1@jobnph.local', 'ntd2@JOBNPH.LOCAL', 'a@b.test'])(
-    'người nhận %s (địa chỉ demo) → không gọi sendMail, vẫn ghi outbox',
+    'production: người nhận %s (địa chỉ demo) → không gọi sendMail, vẫn ghi outbox',
     async (to) => {
       const { svc, sendMail } = make();
       await svc.send({ to, subject: 's', html: 'h' });
