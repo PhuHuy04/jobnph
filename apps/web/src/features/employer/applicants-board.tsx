@@ -12,6 +12,7 @@ import { ApplicationStatus } from '@/api/schemas/enums';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
+import { PersonAvatar } from '@/components/shared/person-avatar';
 import { Select, Textarea } from '@/components/ui/input';
 import { employerNextStatuses, moveError } from '@/lib/application-status';
 import { cn } from '@/lib/cn';
@@ -156,10 +157,11 @@ function BoardCard({ app, onMove }: { app: ApplicantRow; onMove: (app: Applicant
       style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
       className={cn('rounded-lg border border-slate-200 bg-white p-2.5 text-sm shadow-sm', isDragging && 'relative z-10 shadow-lg ring-2 ring-brand-400')}
     >
-      <div className="flex items-start gap-1.5">
+      <div className="flex items-center gap-2">
         <button type="button" className="-m-1 cursor-grab touch-none rounded p-1 text-slate-400 hover:text-slate-600" aria-label={`Kéo ${app.fullName}`} {...listeners} {...attributes}>
           <GripVertical className="size-4" aria-hidden="true" />
         </button>
+        <PersonAvatar name={app.fullName} url={app.avatarUrl} className="size-8 text-xs" />
         <div className="min-w-0 flex-1">
           <Link to={`/nha-tuyen-dung/ho-so/${app.id}`} className="block truncate font-medium text-slate-900 hover:text-brand-700">{app.fullName}</Link>
           <p className="truncate text-xs text-slate-500">{app.headline ?? app.email}</p>
