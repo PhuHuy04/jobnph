@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from 'vitest';
+import nodemailer from 'nodemailer';
+import { ConfigService } from '@nestjs/config';
+import { MailService } from './mail.service.js';
+
+function make() {
+  const sendMail = vi.fn().mockResolvedValue({});
+  vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail } as never);
+  const config = new ConfigService({
+    NODE_ENV: 'production',
+    SMTP_HOST: 'smtp.example.com',
+    SMTP_PORT: 465,
+    MAIL_FROM: 'JobNPH <sender@example.com>',
+  });
+  return { svc: new MailService(config), sendMail };
+}
+
+describe('MailService (không phải môi trường test)', () => {
+  it.each(['uv1@jobnph.local', 'ntd2@JOBNPH.LOCAL', 'a@b.test'])(
+    'người nhận %s (địa chỉ demo) → không gọi sendMail, vẫn ghi outbox',
+    async (to) => {
+      const { svc, sendMail } = make();
+      await svc.send({ to, subject: 's', html: 'h' });
+      expect(sendMail).not.toHaveBeenCalled();
+      expect(svc.outbox).toHaveLength(1);
+    },
+  );
+
+  it('người nhận thật → gọi sendMail với from = MAIL_FROM', async () => {
+    const { svc, sendMail } = make();
+    await svc.send({ to: 'someone@example.com', subject: 's', html: 'h' });
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ from: 'JobNPH <sender@example.com>', to: 'someone@example.com' }),
+    );
+  });
+
+  it('địa chỉ chỉ chứa ".local" ở giữa (không phải đuôi) → vẫn gửi', async () => {
+    const { svc, sendMail } = make();
+    await svc.send({ to: 'x@local.example.com', subject: 's', html: 'h' });
+    expect(sendMail).toHaveBeenCalled();
+  });
+});
