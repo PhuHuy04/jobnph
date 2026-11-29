@@ -96,6 +96,15 @@ check "HTTP/2" sh -c '[ "$(curl -sk -o /dev/null -w "%{http_version}" https://lo
 check "WebSocket qua HTTPS (101)" sh -c 'timeout 3 curl -sk --http1.1 -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "https://localhost/socket.io/?EIO=4&transport=websocket" | head -1 | grep -q " 101 "'
 check "healthcheck web vẫn ok qua HTTP" sh -c 'curl -fsS http://localhost/nginx-health | grep -q ok'
 
+echo "== 9. certbot gọi được trực tiếp (đúng cách deploy.sh xin chứng chỉ) =="
+check "certbot_run --version trả lời trong 60 giây" sh -c ". '$APP_DIR/infra/scripts/lib.sh'; timeout 60 certbot_run --version 2>&1 | grep -qi certbot"
+
+echo "== 10. Log khi lỗi chỉ lưu trên VM, không in ra (bình luận commit là công khai) =="
+dc exec -T api sh -c 'echo "MARKER-user@example.com tu log container" > /proc/1/fd/1'
+debug_out=$(dump_debug 2>&1 || true)
+check "stdout không chứa log container" sh -c "! printf '%s' \"\$1\" | grep -q MARKER-user" _ "$debug_out"
+check "log đầy đủ nằm trong deploy-debug.log (quyền 600)" sh -c "grep -q MARKER-user '$APP_DIR/deploy-debug.log' && [ \"\$(stat -c %a '$APP_DIR/deploy-debug.log')\" = 600 ]"
+
 echo
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E 'jobnph-(api|web)' | sort -u || true
 if [ "$fails" -gt 0 ]; then
