@@ -1,0 +1,18 @@
+# Chỉ gửi vào Docker những gì cần để build — nhỏ, nhanh, không lộ bí mật.
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+.superpowers
+docs
+apps/api/data
+**/test-results
+**/playwright-report
+apps/web/e2e/.mail
+apps/web/e2e/.uploads
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/*.tsbuildinfo
