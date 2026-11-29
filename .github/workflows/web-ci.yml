@@ -1,0 +1,152 @@
+# CI cho frontend: mỗi lần push/PR có thay đổi ở web HOẶC api (vì E2E chạy cả 2) →
+#   job "unit": lint + kiểm tra kiểu + unit test + build
+#   job "e2e":  contract test (schema FE ↔ API thật) + 5 luồng Playwright trên trình duyệt thật
+name: Web CI
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/web/**', 'apps/api/**', 'package-lock.json', '.github/workflows/web-ci.yml']
+  # deploy.yml gọi lại workflow này làm cổng kiểm tra trước khi build/triển khai.
+  workflow_call:
+  pull_request:
+    paths: ['apps/web/**', 'apps/api/**', 'package-lock.json', '.github/workflows/web-ci.yml']
+
+concurrency:
+  # Có github.workflow để lần chạy riêng và lần được deploy.yml gọi không hủy lẫn nhau.
+  group: web-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Kiểm tra code (lint + kiểu)
+        working-directory: apps/web
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - name: Unit test (Vitest + Testing Library + MSW)
+        working-directory: apps/web
+        run: npm test
+
+      - name: Build
+        working-directory: apps/web
+        run: npx vite build
+
+  e2e:
+    needs: unit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # để ghi bình luận lỗi lên commit
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: jobnph
+          POSTGRES_PASSWORD: jobnph
+          POSTGRES_DB: jobnph
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U jobnph"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      CI: 'true'
+      PGPORT: '5432'
+      DEV_DATABASE_URL: postgres://jobnph:jobnph@localhost:5432/jobnph
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Cài trình duyệt Chromium cho Playwright
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+
+      - name: Build API + nạp dữ liệu demo (cho contract test)
+        run: |
+          npm run build -w apps/api
+          DATABASE_URL="$DEV_DATABASE_URL" npm run seed:demo -w apps/api
+
+      - name: Chạy API (cổng 3000) cho contract test
+        working-directory: apps/api
+        run: |
+          nohup node dist/main.js > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000/api/v1/health && exit 0
+            sleep 1
+          done
+          cat /tmp/api.log
+          exit 1
+        env:
+          NODE_ENV: development
+          PORT: '3000'
+          DATABASE_URL: ${{ env.DEV_DATABASE_URL }}
+          JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef
+          JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef
+          APP_URL: http://localhost:5173
+
+      - name: Contract test (schema của FE khớp response thật của API)
+        working-directory: apps/web
+        run: npm run test:contract
+
+      - name: E2E Playwright (DB riêng jobnph_e2e + email giả + API + web build thật)
+        working-directory: apps/web
+        run: |
+          set -o pipefail
+          npm run e2e 2>&1 | tee /tmp/e2e.log
+
+      # Log Actions chỉ xem được khi đăng nhập → khi E2E đỏ, ghi phần cuối log thành bình luận trên commit.
+      - name: Báo lỗi E2E lên commit
+        if: failure()
+        continue-on-error: true
+        working-directory: apps/web
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          [ -f /tmp/e2e.log ] || exit 0
+          {
+            echo '### Web CI — E2E lỗi'; echo; echo '```'
+            grep -E '✘|✓|Error|expect|Expected|Received|passed|failed|flaky|›' /tmp/e2e.log | tail -n 80
+            echo '```'
+            # Ảnh chụp cấu trúc trang lúc lỗi (Playwright error-context.md): thấy hộp thoại, thông báo lỗi…
+            for f in $(ls test-results/*/error-context.md 2>/dev/null | head -2); do
+              printf '\n<details><summary>%s</summary>\n\n```\n' "$f"; head -c 6000 "$f"; printf '\n```\n</details>\n'
+            done
+          } > /tmp/comment.md
+          gh api "repos/${{ github.repository }}/commits/$SHA/comments" -F body=@/tmp/comment.md --jq .html_url
+
+      - name: Lưu báo cáo Playwright khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
