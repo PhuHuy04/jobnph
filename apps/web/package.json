@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "oxlint src test e2e contract",
+    "lint": "oxlint src test e2e e2e-prod contract",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
