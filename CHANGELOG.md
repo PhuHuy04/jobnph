@@ -16,6 +16,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with personal data scrubbed. Configured at runtime via `SENTRY_DSN` / `SENTRY_DSN_WEB`.
 - `GET /api/v1/health` reports the running `version` (commit SHA); the web app gets it via `/runtime-config.js`.
 - Operations runbook: `docs/van-hanh.md`.
+- Zero-downtime deploys: API and web are replaced blue/green (new container alongside the old one, old one
+  stopped gracefully only after the new one is healthy). A new container that never becomes healthy is removed
+  and the old version keeps serving; `.env` is restored. Nginx retries the other upstream on connect errors and
+  Caddy retries for up to 10 s. The CI rehearsal asserts 0 failed requests during a deploy and a broken-image deploy.
+- One-click rollback workflow (`Actions → Rollback`) that redeploys any commit already built on GHCR, with the
+  same approval gate and post-deploy checks (including the reported version).
 - Redesigned home page: hero search, paged category menu, auto-rotating feature banners,
   "Việc làm nổi bật" grid (3 columns, quick filters by location / salary / experience /
   category, arrow pagination) and a logo grid of top companies.
@@ -39,6 +45,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Candidate avatars shown in the employer applicant table, board and application detail.
 
 ### Changed
+- The VM deploy and post-deploy verification moved to a reusable workflow (`deploy-vm.yml`) shared by Deploy and
+  Rollback.
+- Faster health checks while containers start (`start_interval`); the web health check now goes through Nginx to the API.
 - UI consistency pass: one shared component per pattern. The home "Việc làm nổi bật" list now uses the
   same numbered `Pagination` as every other list (was "1 / 213 trang"); all prev/next arrows use
   `PrevButton`/`NextButton`; HOT/GẤP badges come from one `JobBadgeTag` and also appear on search results

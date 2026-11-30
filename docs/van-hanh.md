@@ -72,11 +72,45 @@ sudo /opt/jobnph/infra/scripts/ops.sh metrics 288     # CPU/RAM/ổ đĩa 24 gi�
   - `window.__JOBNPH_CONFIG__.version` trên trình duyệt;
   - dòng đầu của `ops.sh status`.
 
-## 3. Xử lý khi có cảnh báo
+## 3. Deploy không gián đoạn và rollback
+
+### Deploy thay container thế nào
+
+`deploy.sh` thay **API trước, web sau**, mỗi dịch vụ theo kiểu blue/green trên cùng một máy:
+
+1. Bật container mới **song song** với container cũ. Cả hai cùng tên mạng (`jobnph-api` hoặc `jobnph-web`).
+2. Chờ container mới báo **healthy**. Healthcheck của web đi qua chính Nginx tới API, nên "healthy" nghĩa là đã phục vụ được request thật.
+3. Chờ 7 giây để Nginx (hỏi lại DNS 5 giây/lần) biết IP mới, rồi **tắt êm** container cũ (`docker stop -t 30`: xử lý nốt request đang chạy).
+4. Request lỡ tới container cũ đúng lúc nó tắt sẽ được tự động thử lại:
+   - Nginx thử IP còn lại khi không kết nối được (`proxy_next_upstream`). Chỉ thử khi request chưa được gửi đi, nên POST không bao giờ bị gửi 2 lần.
+   - Caddy thử lại tới 10 giây (`lb_try_duration`).
+5. Container mới **không khỏe** thì nó bị xóa, container cũ vẫn chạy, `.env` được trả về image cũ và deploy báo lỗi. Người dùng không thấy gì.
+
+Trong vài giây chạy song song cần biết thêm 3 điều:
+
+- Kết nối realtime (Socket.IO) tới container cũ bị ngắt khi nó tắt, và trình duyệt tự kết nối lại sau 1–2 giây. Thông báo phát ra đúng trong khoảng đó vẫn nằm trong danh sách thông báo (lưu ở CSDL), chỉ không bật lên tức thì.
+- 2 tác vụ định kỳ của API (chuyển tin quá hạn sang EXPIRED mỗi giờ, dọn token cũ lúc 3h sáng) có thể chạy ở cả 2 container. Cả hai đều idempotent: chạy 2 lần cho cùng kết quả.
+- Bộ đếm chặn dò mật khẩu nằm trong RAM của từng container, nên được đếm lại từ đầu sau mỗi lần deploy.
+
+Bài chạy thử trên CI (`deploy-local.sh`) gọi web 5 lần/giây trong suốt lần deploy thứ 2 và yêu cầu **0 request lỗi**. Bài này cũng thử deploy một image hỏng và yêu cầu bản cũ vẫn phục vụ.
+
+Ngoại lệ: thay **Postgres** (đổi phiên bản image hoặc cấu hình của nó) thì vẫn gián đoạn vài giây. Việc này hiếm, nên báo trước trong PR.
+
+### Quay lại bản cũ (rollback)
+
+1. GitHub → **Actions → Rollback → Run workflow**.
+2. Nhập **mã commit** muốn quay lại và **lý do**. Mã commit lấy ở trang Commits của `main`, hoặc ở bình luận "Deploy" trên commit đã chạy tốt.
+3. Duyệt ở environment `production` như deploy thường.
+
+Rollback **không build lại**: dùng đúng image đã build và đã chạy thử của commit đó trên GHCR, nên chỉ mất vài phút. Sau khi deploy xong, workflow kiểm tra `/api/v1/health` trả đúng `version` của commit đó và chạy lại Playwright trên web thật.
+
+Rollback **không hoàn tác migration** (xem quy tắc migration trong CONTRIBUTING.md). Sau khi rollback, sửa lỗi bằng một PR mới như bình thường.
+
+## 4. Xử lý khi có cảnh báo
 
 | Cảnh báo | Làm gì |
 |---|---|
-| Dịch vụ X không chạy / không khỏe | Chạy `ops.sh status` rồi `ops.sh logs X 30m`. Container tự khởi động lại (`restart: unless-stopped`). Nếu vẫn lỗi, deploy lại bản trước (rollback). |
+| Dịch vụ X không chạy / không khỏe | Chạy `ops.sh status` rồi `ops.sh logs X 30m`. Container tự khởi động lại (`restart: unless-stopped`). Nếu vẫn lỗi, chạy rollback (mục 3). |
 | X vừa tự khởi động lại | Thường do crash hoặc hết RAM. Xem `ops.sh errors 1h` và `ops.sh metrics`: RAM container có chạm giới hạn trước lúc đó không? |
 | Container dùng ≥ 90% RAM | Tìm nguyên nhân trong log. Có thể tăng `mem_limit` trong `infra/docker-compose.prod.yml` qua một PR. |
 | Ổ đĩa ≥ 85% | Chạy `sudo docker system df` để xem phần nào chiếm chỗ, `sudo docker image prune -a` để xóa image cũ, `sudo du -sh /opt/jobnph/backups` để xem dung lượng sao lưu. |
