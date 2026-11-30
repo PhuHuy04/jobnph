@@ -61,6 +61,12 @@ jobs:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_DSN_WEB: ${{ secrets.SENTRY_DSN_WEB }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_REGION: ${{ secrets.BACKUP_S3_REGION }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
@@ -74,6 +80,9 @@ jobs:
             printf 'SENTRY_DSN=%s\n' "$SENTRY_DSN"
             printf 'SENTRY_DSN_WEB=%s\n' "$SENTRY_DSN_WEB"
             printf 'ALERT_EMAIL=%s\n' "$ALERT_EMAIL"
+            for k in BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE; do
+              printf '%s=%s\n' "$k" "${!k}"
+            done
             printf 'GHCR_USER=%s\n' "${{ github.actor }}"
             printf 'GHCR_TOKEN=%s\n' "$GHCR_TOKEN"
           } | ssh vm 'sudo bash /opt/jobnph/infra/scripts/deploy.sh --env-stdin' 2>&1 | tee deploy.log
