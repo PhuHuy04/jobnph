@@ -5,11 +5,18 @@ import type { LoginResponse } from './schemas/auth';
 
 const BASE_URL = '/api/v1';
 
+/**
+ * Thời gian chờ tối đa: quá hạn thì báo "Máy chủ phản hồi quá lâu" thay vì để nút quay mãi.
+ * Upload file (FormData) được chờ lâu hơn vì mạng di động tải lên chậm.
+ */
+export const REQUEST_TIMEOUT_MS = 20_000;
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
 /** Instance dùng cho mọi request của app: tự gắn token + tự làm mới phiên khi gặp 401. */
-export const api = axios.create({ baseURL: BASE_URL, withCredentials: true });
+export const api = axios.create({ baseURL: BASE_URL, withCredentials: true, timeout: REQUEST_TIMEOUT_MS });
 
 /** Instance "trần" chỉ để gọi /auth/refresh — không có interceptor nên không thể tự gọi lại chính nó. */
-const raw = axios.create({ baseURL: BASE_URL, withCredentials: true });
+const raw = axios.create({ baseURL: BASE_URL, withCredentials: true, timeout: REQUEST_TIMEOUT_MS });
 
 /** Các endpoint mà 401 nghĩa là "sai thông tin", không phải "hết phiên" → không làm mới. */
 const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
@@ -37,9 +44,23 @@ export function refreshSession(): Promise<LoginResponse> {
   return inflight;
 }
 
+/**
+ * Khôi phục phiên khi mở/tải lại trang (POST /auth/session). Khác refreshSession: "chưa đăng nhập" là
+ * kết quả bình thường → trả null, không có lỗi 401 nào hiện trong Console của khách.
+ * Lỗi mạng / máy chủ vẫn ném ra để nơi gọi quyết định.
+ */
+export async function restoreSession(): Promise<LoginResponse | null> {
+  const res = await raw.post<LoginResponse | { accessToken: null; user: null }>('/auth/session');
+  return res.data.accessToken && res.data.user ? (res.data as LoginResponse) : null;
+}
+
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().accessToken;
   if (token) config.headers.set('Authorization', `Bearer ${token}`);
+  // Upload: chỉ nới thời gian chờ khi nơi gọi không tự đặt.
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData && config.timeout === REQUEST_TIMEOUT_MS) {
+    config.timeout = UPLOAD_TIMEOUT_MS;
+  }
   return config;
 });
 

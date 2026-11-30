@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../test/msw/server';
 import { candidateUser } from '../../test/fixtures';
 import { useAuthStore } from '@/stores/auth-store';
-import { api, refreshSession } from './client';
+import { api, refreshSession, REQUEST_TIMEOUT_MS, restoreSession, UPLOAD_TIMEOUT_MS } from './client';
 
 const session = (token: string) => ({ accessToken: token, user: candidateUser });
 
@@ -86,5 +86,26 @@ describe('axios client — tự gắn token và tự làm mới phiên', () => {
     );
     await expect(api.get('/always401')).rejects.toMatchObject({ response: { status: 401 } });
     expect(refreshCalls).toBe(1);
+  });
+
+  it('thời gian chờ: request thường 20 giây, upload (FormData) 120 giây, nơi gọi tự đặt thì giữ nguyên', async () => {
+    const timeoutOf = async (data?: unknown, timeout?: number) => {
+      let seen = 0;
+      await api.post('/x', data, {
+        ...(timeout ? { timeout } : {}),
+        adapter: async (cfg) => ((seen = cfg.timeout ?? 0), { data: {}, status: 200, statusText: 'OK', headers: {}, config: cfg }),
+      });
+      return seen;
+    };
+    expect(await timeoutOf({ a: 1 })).toBe(REQUEST_TIMEOUT_MS);
+    expect(await timeoutOf(new FormData())).toBe(UPLOAD_TIMEOUT_MS);
+    expect(await timeoutOf(new FormData(), 5000)).toBe(5000);
+  });
+
+  it('restoreSession: khách → null (không lỗi); có phiên → trả phiên', async () => {
+    server.use(http.post('/api/v1/auth/session', () => HttpResponse.json({ accessToken: null, user: null })));
+    expect(await restoreSession()).toBeNull();
+    server.use(http.post('/api/v1/auth/session', () => HttpResponse.json(session('s1'))));
+    expect(await restoreSession()).toEqual(session('s1'));
   });
 });
