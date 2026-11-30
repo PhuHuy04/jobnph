@@ -328,7 +328,7 @@ check "production KHÔNG có noindex" sh -c '! curl -skI https://localhost/ | gr
 check "staging: runtime-config báo môi trường staging" sh -c 'curl -sk --resolve staging.localhost:443:127.0.0.1 -u "ci:$1" https://staging.localhost/runtime-config.js | grep -q "\"environment\":\"staging\""' _ "$STG_PASS"
 check "staging: không có www (không xin chứng chỉ vô ích)" sh -c '! grep -q "www\.staging" "$1/edge-site.caddy"' _ "$STG_DIR"
 check "staging: tắt gửi mail, không giữ mật khẩu Gmail" sh -c 'grep -qx "MAIL_DISABLED=true" "$1/.env" && ! grep -q "ci smtp secret value" "$1/.env"' _ "$STG_DIR"
-check "staging: file mật khẩu chỉ chứa mã băm" sh -c '! grep -qF "$2" "$1/staging.htpasswd" && grep -q "^ci:\$apr1\$" "$1/staging.htpasswd"' _ "$STG_DIR" "$STG_PASS"
+check "staging: file mật khẩu chỉ chứa mã băm" sh -c '! grep -qF "$2" "$1/staging.htpasswd" && grep -q "^ci:[$]apr1[$]" "$1/staging.htpasswd"' _ "$STG_DIR" "$STG_PASS"
 check "staging: log deploy không lộ mật khẩu xem trang" sh -c '! grep -qF "$2" "$1/deploy.log"' _ "$STG_DIR" "$STG_PASS"
 reg=$(scurl -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
   -d '{"email":"chi-tren-staging@example.com","password":"Matkhau123","role":"CANDIDATE","fullName":"Thử Staging"}' "$SURL/api/v1/auth/register")
