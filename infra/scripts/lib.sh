@@ -2,9 +2,15 @@
 # Hàm dùng chung cho deploy.sh / backup.sh / restore.sh. Được "source", không chạy trực tiếp.
 # Nguyên tắc: KHÔNG BAO GIỜ in giá trị bí mật ra màn hình/log.
 
-APP_DIR=${APP_DIR:-/opt/jobnph}
+# Môi trường: production (mặc định, /opt/jobnph) hoặc staging (/opt/jobnph-staging). Mỗi môi trường là một
+# compose project riêng: CSDL, file upload, mạng nội bộ, .env, bí mật đều tách biệt hoàn toàn.
+if [ -z "${APP_DIR:-}" ]; then
+  if [ "${APP_ENV:-}" = staging ]; then APP_DIR=/opt/jobnph-staging; else APP_DIR=/opt/jobnph; fi
+fi
 ENV_FILE="$APP_DIR/.env"
 COMPOSE_FILE="$APP_DIR/infra/docker-compose.prod.yml"
+# shellcheck disable=SC2034  # dùng trong dc()
+STAGING_COMPOSE_FILE="$APP_DIR/infra/docker-compose.staging.yml"
 # Cổng vào chung của máy (repo PhuHuy04/nph-server): giữ 80/443 + HTTPS cho mọi dự án.
 EDGE_HOME=${EDGE_HOME:-/opt/nph-server}
 # shellcheck disable=SC2034  # dùng trong deploy.sh
@@ -13,13 +19,17 @@ EDGE_SITE="$EDGE_HOME/scripts/site.sh"
 # shellcheck disable=SC2034  # dùng trong deploy.sh, monitor.sh
 DEPLOY_LOCK="$APP_DIR/.deploy.lock"
 # Các khóa trong .env có giá trị bí mật — luôn bị che khi in log ra ngoài.
-SECRET_KEYS='POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS SENTRY_DSN SENTRY_DSN_WEB BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE'
+SECRET_KEYS='POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS SENTRY_DSN SENTRY_DSN_WEB BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE STAGING_BASIC_AUTH_PASSWORD'
 
-log() { printf '[jobnph %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+log() { printf '[%s %s] %s\n' "${APP_NAME:-jobnph}" "$(date -u +%H:%M:%S)" "$*"; }
 die() { log "LỖI: $*" >&2; exit 1; }
 
-# Gọi docker compose với đúng project/file/biến môi trường.
-dc() { docker compose -p jobnph -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"; }
+# Gọi docker compose với đúng project/file/biến môi trường (staging thêm file ghi đè của nó).
+dc() {
+  local compose_files=(-f "$COMPOSE_FILE")
+  [ "$APP_ENV" = staging ] && compose_files+=(-f "$STAGING_COMPOSE_FILE")
+  docker compose -p "$APP_NAME" "${compose_files[@]}" --env-file "$ENV_FILE" "$@"
+}
 
 # Khi deploy lỗi: log đầy đủ của container (có thể chứa email người dùng, IP) chỉ lưu trên VM
 # (quyền 600). Ra màn hình — tức là log GitHub Actions và bình luận commit công khai — chỉ in trạng thái.
@@ -56,6 +66,13 @@ get_env() {
   [ -f "$file" ] || return 0
   K="$key" awk 'index($0, ENVIRON["K"] "=") == 1 { sub(/^[^=]*=/, ""); print; exit }' "$file"
 }
+
+# APP_ENV: lấy từ biến truyền vào, không có thì từ .env của APP_DIR (cron, ops.sh chỉ biết APP_DIR).
+APP_ENV=${APP_ENV:-$(get_env APP_ENV)}
+APP_ENV=${APP_ENV:-production}
+case "$APP_ENV" in production | staging) ;; *) die "APP_ENV phải là production hoặc staging (đang là '$APP_ENV')" ;; esac
+# Tên compose project + tên site trên cổng vào + tiền tố tên mạng (jobnph-web / jobnph-staging-web).
+if [ "$APP_ENV" = staging ]; then APP_NAME=jobnph-staging; else APP_NAME=jobnph; fi
 
 # Ghi/ cập nhật KEY=VALUE trong file env. Giá trị đi qua biến môi trường của awk,
 # không qua tham số dòng lệnh hay sed (không lỗi với ký tự đặc biệt, không lộ trong ps).

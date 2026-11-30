@@ -18,9 +18,12 @@ server {
     set $api_upstream ${API_UPSTREAM};
     include /etc/nginx/snippets/common.conf;
     include /etc/nginx/snippets/security-headers.conf;
+    # Staging: cả site cần tên + mật khẩu (các location API tự tắt bằng auth_basic off).
+    include /etc/nginx/snippets/env-auth.conf;
 
     # Cho healthcheck của Docker.
     location = /nginx-health {
+        auth_basic off;
         access_log off;
         default_type text/plain;
         return 200 "ok";

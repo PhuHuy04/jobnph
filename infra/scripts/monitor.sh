@@ -114,7 +114,7 @@ container_mem() {
   [ -n "$ids" ] || return 0
   # shellcheck disable=SC2086  # tách từng id
   docker stats --no-stream --format '{{.Name}} {{.MemPerc}}' $ids 2>/dev/null |
-    sed -E 's/^jobnph-([a-z]+)-[0-9]+ /\1 /; s/%$//'
+    sed -E "s/^${APP_NAME}-([a-z]+)-[0-9]+ /\\1 /; s/%\$//"
 }
 
 check_container_mem() {

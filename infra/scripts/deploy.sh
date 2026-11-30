@@ -17,12 +17,21 @@
 #   BACKUP_S3_ENDPOINT, BACKUP_S3_REGION, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY,
 #   BACKUP_PASSPHRASE              (tùy chọn: sao lưu mã hóa ra Object Storage — xem docs/van-hanh.md)
 #   GHCR_USER, GHCR_TOKEN          (đăng nhập GHCR để kéo image)
-#   APP_DIR (mặc định /opt/jobnph), EDGE_HOME (mặc định /opt/nph-server)
+#   APP_ENV                        production (mặc định) | staging — xem "Môi trường staging" bên dưới
+#   STAGING_BASIC_AUTH_USER, STAGING_BASIC_AUTH_PASSWORD  (bắt buộc với staging: tên + mật khẩu xem trang)
+#   APP_DIR (mặc định /opt/jobnph, staging /opt/jobnph-staging), EDGE_HOME (mặc định /opt/nph-server)
 #   TLS_INTERNAL=1, SKIP_SYSTEM=1, PULL_POLICY=missing (dùng khi chạy thử trên CI: chứng chỉ tự ký của Caddy)
+#
+# Môi trường staging (APP_ENV=staging): cùng VM nhưng là một cụm RIÊNG (project jobnph-staging, CSDL,
+# file upload, .env, bí mật riêng) để thử bản mới trước khi lên production. Khác production ở chỗ:
+#   - trang web cần tên + mật khẩu (basic auth); API, Socket.IO và health không cần (đã có JWT riêng);
+#   - header X-Robots-Tag: noindex → Google không đưa vào kết quả tìm kiếm; không có www.;
+#   - KHÔNG gửi email (MAIL_DISABLED), chỉ dữ liệu demo, không sao lưu, không cron giám sát;
+#   - giới hạn RAM nhỏ hơn (infra/docker-compose.staging.yml).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-ALLOWED_KEYS=' API_IMAGE WEB_IMAGE DOMAIN SMTP_USER SMTP_PASS GHCR_USER GHCR_TOKEN SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE '
+ALLOWED_KEYS=' APP_ENV STAGING_BASIC_AUTH_USER STAGING_BASIC_AUTH_PASSWORD API_IMAGE WEB_IMAGE DOMAIN SMTP_USER SMTP_PASS GHCR_USER GHCR_TOKEN SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE '
 
 if [ "${1:-}" = "--env-stdin" ]; then
   # Đọc biến từ stdin để bí mật không nằm trên dòng lệnh (ps) hay trong file trên đĩa.
@@ -39,6 +48,13 @@ fi
 SMTP_USER=${SMTP_USER:-}
 SMTP_PASS=${SMTP_PASS:-}
 SMTP_PASS=${SMTP_PASS// /}   # App Password Gmail hay được copy kèm dấu cách: "abcd efgh ..."
+if [ "$APP_ENV" = staging ]; then
+  # Staging không bao giờ gửi email thật và không giữ mật khẩu Gmail.
+  SMTP_USER=''
+  SMTP_PASS=''
+  : "${STAGING_BASIC_AUTH_USER:?Staging cần STAGING_BASIC_AUTH_USER}" "${STAGING_BASIC_AUTH_PASSWORD:?Staging cần STAGING_BASIC_AUTH_PASSWORD}"
+  [[ $STAGING_BASIC_AUTH_USER =~ ^[A-Za-z0-9._-]{1,64}$ ]] || die "STAGING_BASIC_AUTH_USER chỉ gồm chữ, số, . _ -"
+fi
 [ -f "$COMPOSE_FILE" ] || die "Không thấy $COMPOSE_FILE"
 [[ $DOMAIN =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || die "DOMAIN không hợp lệ: $DOMAIN"
 SITE_TEMPLATE="$APP_DIR/infra/edge/site.caddy.template"
@@ -133,7 +149,22 @@ ENV
   set_env WEB_IMAGE "$WEB_IMAGE"
   # Phiên bản = tag của image (mã commit) → /api/v1/health, Sentry và trang web đều biết bản đang chạy.
   set_env APP_VERSION "${API_IMAGE##*:}"
-  set_env SENTRY_ENVIRONMENT production
+  set_env APP_ENV "$APP_ENV"
+  set_env APP_NAME "$APP_NAME"
+  set_env SENTRY_ENVIRONMENT "$APP_ENV"
+  if [ "$APP_ENV" = staging ]; then
+    set_env MAIL_DISABLED true
+    set_env HTPASSWD_FILE "$APP_DIR/staging.htpasswd"
+    # Mật khẩu đi qua stdin của openssl, không nằm trên dòng lệnh. Băm APR1 (Nginx đọc được).
+    (
+      umask 077
+      printf '%s:%s\n' "$STAGING_BASIC_AUTH_USER" "$(printf '%s' "$STAGING_BASIC_AUTH_PASSWORD" | openssl passwd -apr1 -stdin)" \
+        > "$APP_DIR/staging.htpasswd.tmp"
+    )
+    # Nginx (user nginx trong container) cần đọc được file; nội dung chỉ là mã băm.
+    chmod 644 "$APP_DIR/staging.htpasswd.tmp"
+    mv "$APP_DIR/staging.htpasswd.tmp" "$APP_DIR/staging.htpasswd"
+  fi
   # Tài khoản demo công khai (…@jobnph.local) không sửa được trang công ty, đánh giá, ảnh đại diện.
   set_env DEMO_LOCK true
   if [ -n "$SMTP_USER" ]; then
@@ -182,15 +213,18 @@ require_edge() {
 # Điền tên miền vào site.caddy.template rồi cài vào Caddy. site.sh kiểm tra cấu hình trước khi
 # nạp (sai thì giữ bản cũ) và tự bật Caddy nếu nó chưa chạy (lần đầu chuyển sang cổng vào chung).
 install_site() {
-  local file="$APP_DIR/edge-site.caddy" tls=""
+  local file="$APP_DIR/edge-site.caddy" tls="" drop_www=()
   [ "${TLS_INTERNAL:-0}" = "1" ] && tls="tls internal"
-  sed -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__TLS__/$tls/" "$SITE_TEMPLATE" > "$file.tmp"
+  # Staging không có www. (không có bản ghi DNS → Caddy sẽ xin chứng chỉ thất bại mãi).
+  [ "$APP_ENV" = staging ] && drop_www=(-e '/__WWW_BEGIN__/,/__WWW_END__/d')
+  sed "${drop_www[@]}" -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__TLS__/$tls/" -e "s/__UPSTREAM__/$APP_NAME-web:80/" \
+    "$SITE_TEMPLATE" > "$file.tmp"
   mv "$file.tmp" "$file"
-  "$EDGE_SITE" install jobnph "$file"
+  "$EDGE_SITE" install "$APP_NAME" "$file"
 }
 
 # ---------- 5. Thay container không gián đoạn (blue/green trên cùng một máy) ----------
-# Container mới chạy SONG SONG với container cũ (cùng tên mạng jobnph-api / jobnph-web, Docker DNS trả cả 2 IP).
+# Container mới chạy SONG SONG với container cũ (cùng tên mạng $APP_NAME-api / -web, Docker DNS trả cả 2 IP).
 # Chỉ khi container mới báo khỏe mới dừng container cũ (tắt êm: xử lý nốt request đang chạy).
 #   - Nginx hỏi lại DNS mỗi 5 giây và tự thử IP còn lại nếu IP cũ không kết nối được (proxy_next_upstream).
 #   - Caddy thử lại tới 10 giây khi không kết nối được web (lb_try_duration trong site.caddy.template).
@@ -219,7 +253,7 @@ rollout() {
   local svc=$1 old new id count
   # Container cùng dịch vụ đã dừng (sót lại từ lần lỗi trước) phải xóa: nếu không, "--scale" có thể
   # bật lại chính nó (image cũ) thay vì tạo container mới.
-  docker ps -aq --filter "label=com.docker.compose.project=jobnph" --filter "label=com.docker.compose.service=$svc" \
+  docker ps -aq --filter "label=com.docker.compose.project=$APP_NAME" --filter "label=com.docker.compose.service=$svc" \
     --filter status=exited --filter status=created --filter status=dead | xargs -r docker rm -f >/dev/null
   old=$(dc ps -q "$svc")
   if [ -z "$old" ]; then
@@ -328,7 +362,8 @@ main() {
   fi
 
   docker image prune -f >/dev/null
-  [ "${SKIP_SYSTEM:-0}" = "1" ] || install_cron
+  # Sao lưu + giám sát chỉ cho production (staging chỉ có dữ liệu demo, dựng lại được bất cứ lúc nào).
+  [ "${SKIP_SYSTEM:-0}" = "1" ] || [ "$APP_ENV" != production ] || install_cron
   log "Triển khai xong: https://$DOMAIN (phiên bản $(get_env APP_VERSION))"
 }
 

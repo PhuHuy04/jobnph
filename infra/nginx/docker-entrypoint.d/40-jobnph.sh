@@ -19,6 +19,15 @@ window.__JOBNPH_CONFIG__ = {"sentryDsn":"$(safe "${SENTRY_DSN_WEB:-}")","environ
 JS
 echo "jobnph: runtime-config.js (theo dõi lỗi: $([ -n "${SENTRY_DSN_WEB:-}" ] && echo bật || echo tắt), phiên bản: ${APP_VERSION:-?})"
 
+# Môi trường staging: bắt buộc đăng nhập (basic auth) để xem trang + chặn công cụ tìm kiếm.
+# Production để trống 2 file này (đã có sẵn bản trống trong image).
+if [ "${JOBNPH_ENV:-production}" = staging ]; then
+  [ -s /etc/nginx/staging.htpasswd ] || { echo "jobnph: staging thiếu /etc/nginx/staging.htpasswd" >&2; exit 1; }
+  printf '%s\n' 'auth_basic "JobNPH staging";' 'auth_basic_user_file /etc/nginx/staging.htpasswd;' > /etc/nginx/snippets/env-auth.conf
+  printf '%s\n' 'add_header X-Robots-Tag "noindex, nofollow" always;' > /etc/nginx/snippets/env-headers.conf
+  echo "jobnph: môi trường STAGING (cần mật khẩu, chặn công cụ tìm kiếm)"
+fi
+
 # Giữ file JS/CSS của các bản trước trong volume dùng chung (/usr/share/nginx/html/_archive):
 #   - tab mở từ trước khi deploy vẫn tải được trang con (file mang mã băm cũ) thay vì lỗi trắng trang;
 #   - trong vài giây thay container, container cũ vẫn phục vụ được file của bản mới và ngược lại.
