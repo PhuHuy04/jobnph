@@ -1,8 +1,10 @@
 # Deploy một commit (đã có image trên GHCR) lên VM rồi kiểm tra web thật từ bên ngoài.
 # Workflow dùng chung, không chạy trực tiếp:
-#   - deploy.yml  : sau khi merge vào main (sha = commit vừa merge)
+#   - deploy.yml  : sau khi merge vào main — staging trước (tự động), rồi production (cần duyệt)
 #   - rollback.yml: quay lại một bản cũ (sha = commit được chọn)
-# Cả hai đều đi qua environment "production" → cần chủ repo duyệt.
+# environment = production → jobnph.click, /opt/jobnph, environment GitHub "production" (cần chủ repo duyệt)
+# environment = staging    → staging.jobnph.click, /opt/jobnph-staging, environment "staging" (không cần duyệt),
+#                            trang web cần tên + mật khẩu (secret STAGING_BASIC_AUTH_PASSWORD).
 name: Deploy to VM
 
 on:
@@ -12,12 +14,20 @@ on:
         description: Commit cần deploy (image ghcr.io/phuhuy04/jobnph-{api,web}:<sha> phải tồn tại)
         required: true
         type: string
+      environment:
+        description: production | staging
+        required: false
+        type: string
+        default: production
 
 permissions:
   contents: read
 
 env:
-  DOMAIN: jobnph.click
+  APP_ENV: ${{ inputs.environment }}
+  DOMAIN: ${{ inputs.environment == 'staging' && 'staging.jobnph.click' || 'jobnph.click' }}
+  APP_DIR: ${{ inputs.environment == 'staging' && '/opt/jobnph-staging' || '/opt/jobnph' }}
+  STAGING_BASIC_AUTH_USER: ${{ vars.STAGING_BASIC_AUTH_USER || 'jobnph' }}
   SSH_USER: ubuntu
   REGISTRY: ghcr.io/phuhuy04
 
@@ -26,8 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
-      name: production
-      url: https://jobnph.click
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'staging' && 'https://staging.jobnph.click' || 'https://jobnph.click' }}
     permissions:
       contents: read
       packages: read
@@ -52,7 +62,10 @@ jobs:
           ssh vm 'echo "SSH OK: $(uname -m), $(lsb_release -ds 2>/dev/null)"'
 
       - name: Chép thư mục infra lên VM
-        run: tar czf - infra | ssh vm 'sudo mkdir -p /opt/jobnph && sudo rm -rf /opt/jobnph/infra && sudo tar xzf - -C /opt/jobnph && sudo chmod +x /opt/jobnph/infra/scripts/*.sh'
+        run: |
+          case "$APP_ENV" in production | staging) ;; *) echo "::error::environment phải là production hoặc staging"; exit 1 ;; esac
+          # shellcheck disable=SC2029  # APP_DIR cố ý mở rộng ở runner (giá trị cố định trong workflow)
+          tar czf - infra | ssh vm "sudo mkdir -p $APP_DIR && sudo rm -rf $APP_DIR/infra && sudo tar xzf - -C $APP_DIR && sudo chmod +x $APP_DIR/infra/scripts/*.sh"
 
       - name: Chạy deploy.sh trên VM
         env:
@@ -67,30 +80,42 @@ jobs:
           BACKUP_S3_ACCESS_KEY: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
           BACKUP_S3_SECRET_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          STAGING_BASIC_AUTH_PASSWORD: ${{ secrets.STAGING_BASIC_AUTH_PASSWORD }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
+          if [ "$APP_ENV" = staging ] && [ -z "$STAGING_BASIC_AUTH_PASSWORD" ]; then
+            echo "::error::Thiếu secret STAGING_BASIC_AUTH_PASSWORD (mật khẩu xem trang staging)"; exit 1
+          fi
           # Bí mật đi qua stdin → không nằm trên dòng lệnh, không ghi ra đĩa.
+          # shellcheck disable=SC2029  # APP_DIR cố ý mở rộng ở runner (giá trị cố định trong workflow)
           {
+            printf 'APP_ENV=%s\n' "$APP_ENV"
             printf 'API_IMAGE=%s\n' "$REGISTRY/jobnph-api:${{ inputs.sha }}"
             printf 'WEB_IMAGE=%s\n' "$REGISTRY/jobnph-web:${{ inputs.sha }}"
             printf 'DOMAIN=%s\n' "$DOMAIN"
-            printf 'SMTP_USER=%s\n' "$SMTP_USER"
-            printf 'SMTP_PASS=%s\n' "$SMTP_PASS"
             printf 'SENTRY_DSN=%s\n' "$SENTRY_DSN"
             printf 'SENTRY_DSN_WEB=%s\n' "$SENTRY_DSN_WEB"
-            printf 'ALERT_EMAIL=%s\n' "$ALERT_EMAIL"
-            for k in BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE; do
-              printf '%s=%s\n' "$k" "${!k}"
-            done
+            if [ "$APP_ENV" = staging ]; then
+              # Staging: không gửi mail, không sao lưu → không nhận mật khẩu Gmail hay khóa kho sao lưu.
+              printf 'STAGING_BASIC_AUTH_USER=%s\n' "$STAGING_BASIC_AUTH_USER"
+              printf 'STAGING_BASIC_AUTH_PASSWORD=%s\n' "$STAGING_BASIC_AUTH_PASSWORD"
+            else
+              printf 'SMTP_USER=%s\n' "$SMTP_USER"
+              printf 'SMTP_PASS=%s\n' "$SMTP_PASS"
+              printf 'ALERT_EMAIL=%s\n' "$ALERT_EMAIL"
+              for k in BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE; do
+                printf '%s=%s\n' "$k" "${!k}"
+              done
+            fi
             printf 'GHCR_USER=%s\n' "${{ github.actor }}"
             printf 'GHCR_TOKEN=%s\n' "$GHCR_TOKEN"
-          } | ssh vm 'sudo bash /opt/jobnph/infra/scripts/deploy.sh --env-stdin' 2>&1 | tee deploy.log
+          } | ssh vm "sudo bash $APP_DIR/infra/scripts/deploy.sh --env-stdin" 2>&1 | tee deploy.log
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: log-deploy
+          name: log-deploy-${{ inputs.environment }}
           path: deploy.log
           retention-days: 7
 
@@ -120,9 +145,17 @@ jobs:
               echo "$health" | grep -q "\"version\":\"$SHA\"" || { echo "::error::Web đang chạy phiên bản khác $SHA"; exit 1; }
             fi
             echo "== http → https =="
-            curl -sI "http://$DOMAIN/viec-lam" | grep -i '^location: https://jobnph.click/viec-lam'
-            echo "== www → gốc =="
-            curl -sI "https://www.$DOMAIN/" | grep -i '^location: https://jobnph.click/'
+            curl -sI "http://$DOMAIN/viec-lam" | grep -i "^location: https://$DOMAIN/viec-lam"
+            if [ "$APP_ENV" = staging ]; then
+              echo "== staging: trang cần mật khẩu, API thì không; chặn công cụ tìm kiếm =="
+              [ "$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/")" = 401 ]
+              curl -sI "https://$DOMAIN/" | grep -i '^x-robots-tag: noindex'
+            else
+              echo "== www → gốc =="
+              curl -sI "https://www.$DOMAIN/" | grep -i "^location: https://$DOMAIN/"
+              echo "== production không bị noindex =="
+              if curl -sI "https://$DOMAIN/" | grep -qi '^x-robots-tag'; then echo "::error::Production bị noindex"; exit 1; fi
+            fi
             echo "== chứng chỉ =="
             curl -svo /dev/null "https://$DOMAIN/" 2>&1 | grep -E 'subject:|expire date:|issuer:'
           } 2>&1 | tee verify.log
@@ -133,16 +166,21 @@ jobs:
           cache: npm
 
       - name: Playwright kiểm tra web thật
+        env:
+          STAGING_BASIC_AUTH_PASSWORD: ${{ secrets.STAGING_BASIC_AUTH_PASSWORD }}
         run: |
           set -o pipefail
           npm ci
           npx playwright install --with-deps chromium
           cd apps/web
+          if [ "$APP_ENV" = staging ]; then
+            export BASIC_AUTH_USER="$STAGING_BASIC_AUTH_USER" BASIC_AUTH_PASSWORD="$STAGING_BASIC_AUTH_PASSWORD"
+          fi
           BASE_URL="https://$DOMAIN" npx playwright test -c playwright.prod.config.ts --reporter=list 2>&1 | tee -a ../../verify.log
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: log-verify
+          name: log-verify-${{ inputs.environment }}
           path: verify.log
           retention-days: 7

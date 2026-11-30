@@ -2,8 +2,10 @@
 #
 #   PR vào main      : build image ARM64 + chạy thử cả cụm production trên runner (không deploy)
 #   push main / tag v*: chạy lại toàn bộ test → build + đẩy image lên GHCR → chạy thử cả cụm
-#                       → deploy lên VM Oracle qua SSH (thay container không gián đoạn)
-#                       → kiểm tra web thật (curl + Playwright). Bước deploy nằm ở deploy-vm.yml.
+#                       → STAGING (staging.jobnph.click, tự động, khi biến STAGING_ENABLED = true)
+#                       → PRODUCTION (jobnph.click, cần duyệt) — chỉ khi staging đạt (hoặc staging đang tắt)
+#                       Mỗi bước: deploy qua SSH (thay container không gián đoạn) + kiểm tra web thật
+#                       (curl + Playwright). Bước deploy nằm ở deploy-vm.yml.
 #   Quay lại bản cũ   : Actions → Rollback → Run workflow (rollback.yml).
 #   Mọi trường hợp    : ghi báo cáo thành bình luận trên commit.
 #
@@ -18,6 +20,10 @@
 #   ALERT_EMAIL     — nơi nhận email cảnh báo của monitor.sh (mặc định SMTP_USER)
 #   BACKUP_S3_ENDPOINT, BACKUP_S3_REGION, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY,
 #   BACKUP_PASSPHRASE — sao lưu mã hóa ra Object Storage
+#   STAGING_BASIC_AUTH_PASSWORD — mật khẩu xem trang staging (bắt buộc khi bật staging)
+# Biến (Settings → Secrets and variables → Actions → tab Variables):
+#   STAGING_ENABLED = true       — bật bước staging (cần bản ghi DNS staging.jobnph.click trỏ về VM)
+#   STAGING_BASIC_AUTH_USER      — tên đăng nhập xem trang staging (mặc định: jobnph)
 name: Deploy
 
 on:
@@ -162,20 +168,36 @@ jobs:
           retention-days: 7
 
   # ---------- 4–5. Deploy lên VM + kiểm tra web thật (workflow dùng chung với rollback.yml) ----------
-  deploy:
+  deploy-staging:
     needs: smoke
-    if: ${{ !cancelled() && needs.smoke.result == 'success' && github.event_name == 'push' }}
+    if: ${{ !cancelled() && needs.smoke.result == 'success' && github.event_name == 'push' && vars.STAGING_ENABLED == 'true' }}
     permissions:
       contents: read
       packages: read
     uses: ./.github/workflows/deploy-vm.yml
     with:
       sha: ${{ github.sha }}
+      environment: staging
+    secrets: inherit
+
+  # Production chỉ chạy khi staging đạt — hoặc staging đang tắt (biến STAGING_ENABLED chưa bật).
+  deploy:
+    needs: [smoke, deploy-staging]
+    if: >-
+      ${{ !cancelled() && needs.smoke.result == 'success' && github.event_name == 'push'
+      && (needs.deploy-staging.result == 'success' || needs.deploy-staging.result == 'skipped') }}
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy-vm.yml
+    with:
+      sha: ${{ github.sha }}
+      environment: production
     secrets: inherit
 
   # ---------- 6. Báo cáo: bình luận lên commit (đọc được cả khi không mở được trang Actions) ----------
   report:
-    needs: [api-tests, web-tests, build, smoke, deploy]
+    needs: [api-tests, web-tests, build, smoke, deploy-staging, deploy]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -208,13 +230,16 @@ jobs:
             echo "| web-tests | ${{ needs.web-tests.result }} |"
             echo "| build | ${{ needs.build.result }} |"
             echo "| smoke | ${{ needs.smoke.result }} |"
-            echo "| deploy + verify | ${{ needs.deploy.result }} |"
+            echo "| staging (deploy + verify) | ${{ needs.deploy-staging.result }} |"
+            echo "| production (deploy + verify) | ${{ needs.deploy.result }} |"
             echo
             echo "Run: $RUN_URL"
             if [ -f log-smoke/image-sizes.txt ]; then echo; echo '```'; cat log-smoke/image-sizes.txt; echo '```'; fi
             section "smoke (60 dòng cuối)" log-smoke/smoke.log 60
-            section "deploy (60 dòng cuối)" log-deploy/deploy.log 60
-            section "verify (60 dòng cuối)" log-verify/verify.log 60
+            section "staging: deploy (60 dòng cuối)" log-deploy-staging/deploy.log 60
+            section "staging: verify (60 dòng cuối)" log-verify-staging/verify.log 60
+            section "production: deploy (60 dòng cuối)" log-deploy-production/deploy.log 60
+            section "production: verify (60 dòng cuối)" log-verify-production/verify.log 60
           } > comment.md
           # Phòng hờ: che mọi giá trị bí mật nếu lỡ xuất hiện trong log.
           if [ -n "$SMTP_PASS" ]; then
