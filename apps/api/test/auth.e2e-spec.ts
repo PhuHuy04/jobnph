@@ -131,6 +131,34 @@ describe('Xác thực & phân quyền (e2e)', () => {
       expect(res.status).toBe(401);
     });
 
+    describe('POST /auth/session (khôi phục phiên khi tải trang)', () => {
+      it('không có cookie → 200 null (khách: không phải lỗi)', async () => {
+        const res = await http().post('/api/v1/auth/session');
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ accessToken: null, user: null });
+      });
+
+      it('cookie hợp lệ → phiên mới + cookie xoay vòng, cookie mới dùng tiếp được', async () => {
+        const a = await registerAndLogin(app, UserRole.CANDIDATE);
+        const res = await http().post('/api/v1/auth/session').set('Cookie', a.refreshCookie);
+        expect(res.status).toBe(200);
+        expect(res.body.user.email).toBe(a.user.email);
+        expect(typeof res.body.accessToken).toBe('string');
+        const next = refreshCookieOf(res);
+        expect(next).not.toBe(a.refreshCookie);
+        expect((await http().post('/api/v1/auth/session').set('Cookie', next)).body.user.email).toBe(a.user.email);
+      });
+
+      it('cookie đã đăng xuất → 200 null và xóa cookie', async () => {
+        const a = await registerAndLogin(app, UserRole.CANDIDATE);
+        await http().post('/api/v1/auth/logout').set('Cookie', a.refreshCookie);
+        const res = await http().post('/api/v1/auth/session').set('Cookie', a.refreshCookie);
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ accessToken: null, user: null });
+        expect(String(res.headers['set-cookie'])).toMatch(/refresh_token=;/);
+      });
+    });
+
     it('sai mật khẩu 5 lần → lần thứ 6 bị 429 (kể cả đúng mật khẩu)', async () => {
       const u = await createUser(ds);
       for (let i = 0; i < 5; i++) {

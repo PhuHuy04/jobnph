@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { CookieOptions, Request, Response } from 'express';
@@ -66,6 +66,29 @@ export class AuthController {
     } catch (e) {
       res.clearCookie(REFRESH_COOKIE, { ...this.cookieOptions(), maxAge: undefined });
       throw e;
+    }
+  }
+
+  /**
+   * Khôi phục phiên khi mở/tải lại trang. Giống /refresh nhưng "chưa đăng nhập" là kết quả bình thường
+   * (200 + null), không phải lỗi: khách vào web không còn thấy dòng đỏ 401 trong Console, và /refresh vẫn
+   * giữ nguyên ý nghĩa 401 = phiên hết hạn cho các request đang chạy.
+   * Lỗi khác (máy chủ, CSDL) vẫn ném ra để trình duyệt GIỮ cookie và thử lại sau.
+   */
+  @Public()
+  @Post('session')
+  @HttpCode(200)
+  async session(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = req.cookies?.[REFRESH_COOKIE];
+    if (!token) return { accessToken: null, user: null };
+    try {
+      const r = await this.auth.refresh(token, this.meta(req));
+      res.cookie(REFRESH_COOKIE, r.refreshToken, this.cookieOptions());
+      return { accessToken: r.accessToken, user: r.user };
+    } catch (e) {
+      if (!(e instanceof UnauthorizedException)) throw e;
+      res.clearCookie(REFRESH_COOKIE, { ...this.cookieOptions(), maxAge: undefined });
+      return { accessToken: null, user: null };
     }
   }
 
