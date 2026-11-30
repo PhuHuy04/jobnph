@@ -44,10 +44,12 @@ test('cột ngành nghề: cao cố định kể cả trang cuối ít mục, n�
   }
 });
 
-test('thanh thông báo: nút trước/sau đủ lớn để bấm và không nhảy chỗ', async ({ page }) => {
+test('thanh thông báo: nằm dưới thanh menu (không sát mép trên), nút đủ lớn và không nhảy chỗ', async ({ page }) => {
   const bar = page.getByRole('region', { name: 'Thông báo' });
   const next = bar.getByRole('button', { name: 'Thông báo sau' });
+  const header = await box(page.getByRole('banner'));
   const b0 = await box(next);
+  expect(b0.y).toBeGreaterThanOrEqual(header.y + header.h);
   expect(b0.w).toBeGreaterThanOrEqual(28);
   expect(b0.h).toBeGreaterThanOrEqual(28);
   for (let k = 0; k < 6; k++) {

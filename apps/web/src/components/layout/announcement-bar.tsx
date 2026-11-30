@@ -45,7 +45,7 @@ export function AnnouncementBar({ items = ANNOUNCEMENTS }: { items?: Announcemen
     <div
       role="region"
       aria-label="Thông báo"
-      className="bg-brand-900 text-white"
+      className="border-b border-white/10 bg-brand-900 text-white"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
