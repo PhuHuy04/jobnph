@@ -14,8 +14,10 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col">
       <ScrollRestoration />
-      <AnnouncementBar />
       <SiteHeader />
+      {/* Đặt dưới thanh menu, không sát mép trên cửa sổ: một số trình duyệt/tiện ích (thanh công cụ
+          trượt xuống khi toàn màn hình, nút AI…) chiếm dải sát mép trên và nuốt cú bấm ở đó. */}
+      <AnnouncementBar />
       <VerifyEmailBanner />
       <main className="flex-1">
         <Outlet />
