@@ -8,6 +8,8 @@
 # - Không service nào ở đây mở cổng ra máy (không có "ports"). Thêm dự án khác không đụng tới JobNPH.
 # - Chỉ "web" nối vào mạng chung "edge", với tên riêng "jobnph-web". api và postgres chỉ ở mạng
 #   riêng của JobNPH ("default") → dự án khác trên cùng máy không nhìn thấy.
+# - Staging (project jobnph-staging) dùng cùng file này + docker-compose.staging.yml; tên mạng lấy theo
+#   APP_NAME trong .env (jobnph-staging-web...) nên 2 môi trường không bao giờ trùng tên trên mạng edge.
 # - Dùng tên có tiền tố (jobnph-web, jobnph-api) vì web ở 2 mạng: gọi "api" trần có thể trúng
 #   một container tên "api" của dự án khác trên mạng edge.
 
@@ -45,7 +47,7 @@ services:
       - uploads:/data/uploads
     networks:
       default:
-        aliases: [jobnph-api]
+        aliases: ['${APP_NAME:-jobnph}-api']
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,7 +69,7 @@ services:
     image: ${WEB_IMAGE:?Thiếu WEB_IMAGE}
     restart: unless-stopped
     environment:
-      API_UPSTREAM: jobnph-api:3000
+      API_UPSTREAM: ${APP_NAME:-jobnph}-api:3000
       # Nginx ghi 3 giá trị này vào /runtime-config.js cho React (theo dõi lỗi trên trình duyệt).
       SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
@@ -79,7 +81,7 @@ services:
     networks:
       default:
       edge:
-        aliases: [jobnph-web]
+        aliases: ['${APP_NAME:-jobnph}-web']
     depends_on:
       api:
         condition: service_healthy

@@ -1,0 +1,16 @@
+# Ghi đè cho môi trường STAGING (staging.jobnph.click) — dùng cùng docker-compose.prod.yml:
+#   docker compose -p jobnph-staging -f docker-compose.prod.yml -f docker-compose.staging.yml --env-file /opt/jobnph-staging/.env ...
+# (deploy.sh / lib.sh tự thêm file này khi APP_ENV=staging trong .env.)
+# Chỉ khác production ở: RAM nhỏ hơn, trang web cần mật khẩu, chặn Google, không gửi email.
+services:
+  postgres:
+    mem_limit: 512m
+  api:
+    mem_limit: 512m
+  web:
+    mem_limit: 128m
+    environment:
+      # Nginx đọc biến này để bật basic auth + X-Robots-Tag: noindex (xem docker-entrypoint.d/40-jobnph.sh).
+      JOBNPH_ENV: staging
+    volumes:
+      - ${HTPASSWD_FILE:?Thiếu HTPASSWD_FILE}:/etc/nginx/staging.htpasswd:ro
