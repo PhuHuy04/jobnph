@@ -71,14 +71,14 @@ export function AnnouncementBar({ items = ANNOUNCEMENTS }: { items?: Announcemen
             )}
           </p>
         </div>
-        <span className="hidden shrink-0 text-xs text-brand-200 tabular-nums sm:inline">
+        <span className="hidden w-8 shrink-0 text-right text-xs text-brand-200 tabular-nums sm:inline">
           {(i % items.length) + 1}/{items.length}
         </span>
         <div className="hidden shrink-0 items-center sm:flex">
-          <button type="button" className="rounded p-1 text-brand-200 hover:bg-white/10 hover:text-white" aria-label="Thông báo trước" onClick={() => go(-1)}>
+          <button type="button" className="flex size-8 items-center justify-center rounded-md text-brand-200 hover:bg-white/10 hover:text-white" aria-label="Thông báo trước" onClick={() => go(-1)}>
             <ChevronLeft className="size-4" />
           </button>
-          <button type="button" className="rounded p-1 text-brand-200 hover:bg-white/10 hover:text-white" aria-label="Thông báo sau" onClick={() => go(1)}>
+          <button type="button" className="flex size-8 items-center justify-center rounded-md text-brand-200 hover:bg-white/10 hover:text-white" aria-label="Thông báo sau" onClick={() => go(1)}>
             <ChevronRight className="size-4" />
           </button>
         </div>

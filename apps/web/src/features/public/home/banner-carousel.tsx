@@ -6,9 +6,12 @@ import { useCategories } from '@/hooks/use-catalog';
 import { cn } from '@/lib/cn';
 
 type Slide = { key: string; eyebrow: string; title: ReactNode; text: string; chips: [ReactNode, string][]; cta: string; to: string; bg: string; art: ReactNode };
-const ROTATE_MS = 6000;
+export const BANNER_ROTATE_MS = 5000;
 
-/** Banner chạy ở trang chủ: 3 slide giới thiệu tính năng, tự chuyển 6 giây, dừng khi di chuột. */
+/**
+ * Banner chạy ở trang chủ: 3 slide giới thiệu tính năng, tự chuyển sau 5 giây, dừng khi di chuột.
+ * Khung cao cố định (mọi slide bằng nhau): nút trước/sau và chấm chỉ số không bao giờ đổi chỗ khi chuyển slide.
+ */
 export function BannerCarousel() {
   const categories = useCategories();
   const itId = categories.data?.find((c) => c.name === 'Công nghệ thông tin')?.id;
@@ -23,8 +26,8 @@ export function BannerCarousel() {
       ),
       text: '3 mẫu thiết kế được nhà tuyển dụng ưa chuộng, xem trước trực tiếp và tải PDF chuẩn tiếng Việt.',
       chips: [
-        [<FileText key="i" />, '3 mẫu chuyên nghiệp'],
-        [<Download key="i" />, 'Tải PDF không lỗi font'],
+        [<FileText key="i" />, '3 mẫu CV'],
+        [<Download key="i" />, 'Tải PDF chuẩn'],
         [<MousePointerClick key="i" />, 'Ứng tuyển 1 chạm'],
       ],
       cta: 'Tạo CV ngay',
@@ -42,7 +45,7 @@ export function BannerCarousel() {
       ),
       text: 'Backend, Frontend, Data, Tester… từ các công ty công nghệ đã được JobNPH xác minh mã số thuế.',
       chips: [
-        [<BadgeCheck key="i" />, 'Công ty đã xác minh'],
+        [<BadgeCheck key="i" />, 'Công ty xác minh'],
         [<TrendingUp key="i" />, 'Lương minh bạch'],
         [<Zap key="i" />, 'Phản hồi nhanh'],
       ],
@@ -76,7 +79,7 @@ export function BannerCarousel() {
   useEffect(() => {
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (paused || reduce) return;
-    const t = window.setTimeout(() => setI((x) => (x + 1) % slides.length), ROTATE_MS);
+    const t = window.setTimeout(() => setI((x) => (x + 1) % slides.length), BANNER_ROTATE_MS);
     return () => window.clearTimeout(t);
   }, [i, paused, slides.length]);
   const s = slides[i]!;
@@ -86,16 +89,16 @@ export function BannerCarousel() {
     <section
       aria-roledescription="carousel"
       aria-label="Giới thiệu JobNPH"
-      className={cn('relative overflow-hidden rounded-2xl bg-gradient-to-br shadow-sm', s.bg)}
+      className={cn('relative h-[23rem] overflow-hidden rounded-2xl bg-gradient-to-br shadow-sm sm:h-[22rem] md:h-[21rem]', s.bg)}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div key={s.key} className="fade-in grid min-h-[19rem] grid-cols-1 items-center gap-4 p-6 pb-12 sm:p-8 sm:pb-12 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" aria-roledescription="slide" aria-label={`${i + 1} / ${slides.length}`}>
+      <div key={s.key} className="fade-in grid h-full grid-cols-1 items-center gap-4 p-6 pb-14 sm:p-8 sm:pb-14 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:grid-cols-1 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" aria-roledescription="slide" aria-label={`${i + 1} / ${slides.length}`}>
         <div className="min-w-0">
           <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{s.eyebrow}</p>
-          <h2 className="mt-2 text-2xl leading-tight font-extrabold text-slate-900 sm:text-3xl">{s.title}</h2>
-          <p className="mt-3 text-sm text-slate-600 sm:text-base">{s.text}</p>
-          <ul className="mt-4 flex flex-wrap gap-2">
+          <h2 className="mt-2 line-clamp-2 text-2xl leading-tight font-extrabold text-slate-900 lg:text-[1.75rem]">{s.title}</h2>
+          <p className="mt-2 line-clamp-3 text-sm text-slate-600 sm:line-clamp-2 sm:text-base">{s.text}</p>
+          <ul className="mt-3 flex max-h-[4.25rem] flex-wrap gap-2 overflow-hidden sm:max-h-8">
             {s.chips.map(([icon, label]) => (
               <li key={label} className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 [&>svg]:size-4 [&>svg]:text-brand-600">
                 {icon}
@@ -103,11 +106,11 @@ export function BannerCarousel() {
               </li>
             ))}
           </ul>
-          <Link to={s.to} className={buttonVariants({ variant: 'accent', className: 'mt-5' })}>
+          <Link to={s.to} className={buttonVariants({ variant: 'accent', className: 'mt-4' })}>
             {s.cta} →
           </Link>
         </div>
-        <div className="hidden md:block" aria-hidden="true">
+        <div className="hidden md:block lg:hidden xl:block" aria-hidden="true">
           {s.art}
         </div>
       </div>
@@ -176,7 +179,7 @@ function CodeArt() {
   const bars = [40, 65, 52, 80, 70, 95];
   return (
     <div className="relative mx-auto h-64 w-full max-w-sm">
-      <div className="absolute top-2 left-2 w-64 rounded-xl bg-slate-900 p-4 font-mono text-[11px] leading-5 shadow-xl">
+      <div className="absolute top-2 left-0 w-72 rounded-xl bg-slate-900 p-4 font-mono text-[11px] leading-5 shadow-xl">
         <div className="mb-2 flex gap-1.5">
           <span className="size-2.5 rounded-full bg-red-400" />
           <span className="size-2.5 rounded-full bg-amber-400" />

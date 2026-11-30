@@ -47,7 +47,7 @@ export function HomePage() {
             </Button>
           </form>
           <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
-            <div className="hidden lg:block">
+            <div className="hidden lg:block lg:h-[21rem]">
               <CategoryMenu />
             </div>
             <BannerCarousel />
