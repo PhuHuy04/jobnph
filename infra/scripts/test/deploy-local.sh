@@ -9,6 +9,8 @@
 #   4) dữ liệu demo đã seed                            9) cô lập: không mở cổng, chỉ web ở mạng edge, IP thật
 #  10) log lỗi chỉ lưu trên VM                         11) phiên bản + cấu hình theo dõi lỗi tới được trình duyệt
 #  12) monitor.sh: phát hiện dịch vụ chết → cảnh báo; hồi phục → báo đã ổn; ops.sh chạy được
+#   5b) deploy lần 2 KHÔNG gián đoạn: gọi web liên tục trong lúc thay container → không request nào lỗi
+#  13) image mới hỏng → deploy dừng, bản cũ vẫn phục vụ không gián đoạn, .env trả về bản cũ
 # Dùng: API_IMAGE=... WEB_IMAGE=... infra/scripts/test/deploy-local.sh
 #       (EDGE_REPO / EDGE_REF: lấy cổng vào từ repo/nhánh khác)
 # shellcheck disable=SC2016  # các lệnh sh -c '...' cố ý để biến mở rộng bên trong
@@ -82,10 +84,40 @@ echo "== 4. Dữ liệu demo =="
 total=$(curl -fsSk 'https://localhost/api/v1/jobs?limit=1' | sed -n 's/.*"total":\([0-9]*\).*/\1/p')
 check "có tin tuyển dụng demo (total=$total > 100)" test "${total:-0}" -gt 100
 
-echo "== 5. Deploy lần 2 giữ nguyên dữ liệu =="
+# Gọi web liên tục (5 lần/giây, cả trang React lẫn API) cho tới khi file dừng xuất hiện; ghi mã HTTP.
+probe_start() {
+  rm -f "$APP_DIR/probe.stop" "$APP_DIR/probe.log"
+  (
+    while [ ! -f "$APP_DIR/probe.stop" ]; do
+      printf '%s %s\n' \
+        "$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 https://localhost/api/v1/health)" \
+        "$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 https://localhost/viec-lam)" >> "$APP_DIR/probe.log"
+      sleep 0.2
+    done
+  ) &
+  PROBE_PID=$!
+}
+probe_stop() { touch "$APP_DIR/probe.stop"; wait "$PROBE_PID" 2>/dev/null || true; }
+probe_failures() { grep -cvE '^200 200$' "$APP_DIR/probe.log" || true; }
+service_ids() { dc ps -q api web | sort | tr '\n' ' '; }
+
+echo "== 5. Deploy lần 2 giữ nguyên dữ liệu, không gián đoạn =="
 env_before=$(grep -vE '^(API_IMAGE|WEB_IMAGE)=' "$ENV_FILE" | md5sum)
 users_before=$(users_count)
+ids_before=$(service_ids)
+probe_start
 if "$APP_DIR/infra/scripts/deploy.sh" > "$APP_DIR/deploy2.log" 2>&1; then pass "deploy.sh lần 2 exit 0"; else cat "$APP_DIR/deploy2.log"; fail "deploy.sh lần 2 lỗi"; fi
+probe_stop
+total_probes=$(wc -l < "$APP_DIR/probe.log")
+failed_probes=$(probe_failures)
+check "không gián đoạn: $failed_probes/$total_probes lần gọi lỗi trong lúc deploy" test "$failed_probes" = 0
+check "đủ số lần gọi để có ý nghĩa ($total_probes ≥ 50)" test "$total_probes" -ge 50
+[ "$failed_probes" = 0 ] || sort "$APP_DIR/probe.log" | uniq -c
+# shellcheck disable=SC2086,SC2046  # cố ý tách từng id
+common_ids=$(comm -12 <(printf '%s\n' $ids_before | sort) <(printf '%s\n' $(service_ids) | sort))
+check "api + web đã sang container mới" test -n "$ids_before" -a -z "$common_ids"
+check "sau deploy chỉ còn 1 api + 1 web" test "$(dc ps -q api | wc -l)$(dc ps -q web | wc -l)" = 11
+check "deploy lần 2 dùng đường thay song song" grep -q "Thay api không gián đoạn" "$APP_DIR/deploy2.log"
 check ".env giữ nguyên" test "$env_before" = "$(grep -vE '^(API_IMAGE|WEB_IMAGE)=' "$ENV_FILE" | md5sum)"
 check "số user giữ nguyên ($users_before)" test "$users_before" = "$(users_count)"
 check "lần 2 không seed lại" grep -q "bỏ qua" "$APP_DIR/deploy2.log"
@@ -117,7 +149,7 @@ check "healthcheck web vẫn ok" web_health
 echo "== 9. Cô lập: JobNPH không dính tới dự án khác =="
 check "không container jobnph nào mở cổng ra máy" test -z "$(docker ps --filter label=com.docker.compose.project=jobnph --format '{{.Ports}}' | grep -E '0\.0\.0\.0:|\[::\]:' || true)"
 on_edge=$(docker network inspect edge --format '{{range .Containers}}{{.Name}} {{end}}')
-check "mạng edge chỉ có cổng vào + web (có: $on_edge)" sh -c 'for c in $1; do case $c in edge-caddy|jobnph-web-1) ;; *) exit 1;; esac; done' _ "$on_edge"
+check "mạng edge chỉ có cổng vào + web (có: $on_edge)" sh -c 'for c in $1; do case $c in edge-caddy|jobnph-web-[0-9]*) ;; *) exit 1;; esac; done' _ "$on_edge"
 check "api, postgres không ở mạng edge" sh -c '! printf "%s" "$1" | grep -qE "jobnph-(api|postgres)"' _ "$on_edge"
 # IP thật: Nginx phải ghi IP người gọi (qua real_ip), không phải IP của Caddy; header giả bị Caddy bỏ.
 caddy_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "edge").IPAddress}}' edge-caddy)
@@ -164,6 +196,28 @@ check "đang deploy → monitor bỏ qua lượt kiểm tra" sh -c 'flock "$1/.d
 check "ops.sh status chạy được" sh -c '"$1/infra/scripts/ops.sh" status > "$1/ops-status.txt" 2>&1 && grep -q "phiên bản" "$1/ops-status.txt"' _ "$APP_DIR"
 check "ops.sh errors chạy được" sh -c '"$1/infra/scripts/ops.sh" errors 1h >/dev/null 2>&1' _ "$APP_DIR"
 check "ops.sh không in bí mật" sh -c '! grep -qF "$(grep ^POSTGRES_PASSWORD= "$1/.env" | cut -d= -f2-)" "$1/ops-status.txt"' _ "$APP_DIR"
+
+echo "== 13. Image mới hỏng → giữ nguyên bản cũ, không gián đoạn =="
+# Image web "hỏng": Nginx chạy nhưng healthcheck không bao giờ đạt.
+good_web=$(get_env WEB_IMAGE)
+docker build -q -t jobnph-web:broken - >/dev/null <<DOCKERFILE
+FROM $good_web
+RUN sed -i 's/return 200 "ok"/return 503 "broken"/' /etc/nginx/jobnph-templates/app.conf.template
+DOCKERFILE
+web_before=$(dc ps -q web)
+probe_start
+if WEB_IMAGE=jobnph-web:broken "$APP_DIR/infra/scripts/deploy.sh" > "$APP_DIR/deploy3.log" 2>&1; then
+  fail "deploy với image hỏng phải lỗi"
+else
+  pass "deploy với image hỏng exit ≠ 0"
+fi
+probe_stop
+failed_probes=$(probe_failures)
+check "web vẫn phục vụ suốt lúc đó ($failed_probes/$(wc -l < "$APP_DIR/probe.log") lỗi)" test "$failed_probes" = 0
+check "container web cũ vẫn chạy, không có container thừa" test "$(dc ps -q web)" = "$web_before"
+check ".env trả về image web cũ" test "$(get_env WEB_IMAGE)" = "$good_web"
+check "log nói rõ đã giữ bản cũ" grep -q "giữ nguyên bản cũ" "$APP_DIR/deploy3.log"
+check "health vẫn ok sau lần deploy hỏng" sh -c 'curl -fsSk https://localhost/api/v1/health | grep -q ok'
 
 echo
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E 'jobnph-(api|web)' | sort -u || true

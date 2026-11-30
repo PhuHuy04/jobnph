@@ -6,7 +6,12 @@ __DOMAIN__ {
 	__TLS__
 	# Nginx của JobNPH (container web, alias jobnph-web trên mạng edge). Caddy tự xử lý WebSocket
 	# (Socket.IO) và gửi kèm X-Forwarded-For (IP thật) + X-Forwarded-Proto: https.
-	reverse_proxy jobnph-web:80
+	reverse_proxy jobnph-web:80 {
+		# Deploy không gián đoạn: lúc thay container web, kết nối tới container cũ (đang tắt) lỗi →
+		# thử lại (hỏi lại DNS, tới container mới) trong tối đa 10 giây thay vì trả 502 cho người dùng.
+		lb_try_duration 10s
+		lb_try_interval 250ms
+	}
 }
 
 # www → tên miền gốc (một địa chỉ duy nhất: tốt cho cookie và SEO).
