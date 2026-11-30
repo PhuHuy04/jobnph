@@ -40,6 +40,16 @@ const SECOND = ['Long', 'Âu', 'Phát', 'Tín', 'Khang', 'Khôi', 'Hưng', 'Vi�
 const LATIN = ['Pixel Forge', 'BlueWave', 'Greenfield', 'BrightPath', 'Northstar', 'Kaizen Labs', 'Sunrise Digital', 'Lumen', 'Orbit Studio', 'Bamboo Tech', 'Silverline', 'Maple', 'Crestview', 'Nexis', 'Upriver', 'Coral', 'Tidewater', 'Ironleaf', 'Skyward', 'Monsoon', 'Cobalt Bay', 'Lantern', 'Redwood', 'Harbor Lane', 'Starfruit', 'Indigo'];
 /** Mọi cặp FIRST × SECOND (599 cặp, số nguyên tố → nhân với 223 rồi lấy dư là một hoán vị). */
 const COMBOS = FIRST.flatMap((f) => SECOND.filter((x) => x !== f).map((x) => `${f} ${x}`));
+/**
+ * Cặp ghép trùng thương hiệu lớn có thật (Hòa Phát, Phúc Long, Thiên Long, Nam Long…) → không dùng,
+ * thay bằng tên trong RESERVE. Công ty demo là hư cấu, không được trông như doanh nghiệp thật.
+ */
+export const REAL_BRANDS = new Set([
+  'Hòa Phát', 'Phúc Long', 'Thiên Long', 'Nam Long', 'Bảo Tín', 'Sơn Hà', 'Minh Long', 'Đức Long', 'Hoàng Long', 'Hoàng Anh',
+  'An Khang', 'Phú Thái', 'Thái Hà', 'Hồng Hà', 'Tâm Anh', 'Phong Vũ', 'Ánh Dương', 'Tân Long', 'Phú Long', 'Kim Long',
+  'Thành Hưng', 'Bình Dương', 'Vĩnh Long', 'Trường Sơn', 'Hải Phát', 'Quang Anh', 'Ngọc Hà',
+]);
+const RESERVE = ['Lam Khê', 'Vân Khởi', 'Mộc An', 'Thanh Vân', 'Hạ Mi', 'Đông Phong', 'Bích Ngọc', 'Hiên Cát', 'Tùng Lâm', 'Cẩm Tú', 'Nhã Uyên', 'Thảo Nguyên', 'Mai Lâm', 'Hà Thanh', 'Vân Hồ', 'Lục Vân', 'Tuệ Minh', 'An Nhiên', 'Gia Hòa', 'Khánh Vân', 'Ngân Hà', 'Thạch Lam', 'Duy Tân', 'Mỹ Khê'];
 const LATIN_INDUSTRIES = new Set(['tech', 'soft', 'media', 'fashion', 'interior', 'edu']);
 
 const TYPES = ['Công ty Cổ phần', 'Công ty TNHH', 'Công ty TNHH', 'Công ty Cổ phần', 'Công ty TNHH MTV'];
@@ -51,6 +61,7 @@ export type DemoCompany = { name: string; brand: string; domain: string; descrip
 
 /** Hồ sơ công ty demo thứ `index` (0, 1, 2…). Không trùng tên trong vài trăm công ty đầu. */
 const industryOf = (i: number) => INDUSTRIES[(i * 7) % INDUSTRIES.length]!;
+const comboOf = (i: number) => COMBOS[(i * 223) % COMBOS.length]!;
 const isLatin = (i: number) => LATIN_INDUSTRIES.has(industryOf(i).domain) && i % 4 === 0;
 
 export function demoCompany(index: number): DemoCompany {
@@ -58,7 +69,10 @@ export function demoCompany(index: number): DemoCompany {
   const latin = isLatin(index);
   let latinOrdinal = 0;
   if (latin) for (let j = 0; j < index; j++) if (isLatin(j)) latinOrdinal += 1;
-  const brand = latin ? LATIN[latinOrdinal % LATIN.length]! : COMBOS[(index * 223) % COMBOS.length]!;
+  const combo = comboOf(index);
+  let reserveOrdinal = 0;
+  if (!latin && REAL_BRANDS.has(combo)) for (let j = 0; j < index; j++) if (!isLatin(j) && REAL_BRANDS.has(comboOf(j))) reserveOrdinal += 1;
+  const brand = latin ? LATIN[latinOrdinal % LATIN.length]! : REAL_BRANDS.has(combo) ? RESERVE[reserveOrdinal % RESERVE.length]! : combo;
   const type = TYPES[index % TYPES.length]!;
   const name = latin ? `${type} ${brand} Việt Nam` : `${type} ${industry.word} ${brand}`;
   const domain = `${toSlug(brand).replace(/-/g, '')}-${industry.domain}.vn`;
@@ -72,6 +86,3 @@ export function demoCompany(index: number): DemoCompany {
   return { name, brand, domain, description };
 }
 
-/** Tên công ty demo kiểu cũ: "Công ty TNHH Thương mại Sao Mai 12" (trước khi có bộ tên mới). */
-export const LEGACY_DEMO_NAME =
-  /^Công ty (TNHH|Cổ phần)( MTV| Thương mại| Công nghệ)? (An Phát|Hưng Thịnh|Minh Long|Đại Việt|Phương Nam|Sao Mai|Việt Tín|Thành Công|Hoàng Gia|Tân Á) \d+$/;
