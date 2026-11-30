@@ -1,9 +1,15 @@
+import { useEffect } from 'react';
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { reportError } from '@/lib/error-tracking';
 
 /** Lỗi không lường trước khi render (hoặc tải trang lazy thất bại) → không để màn hình trắng. */
 export function RouteError() {
   const error = useRouteError();
+  // Lỗi render thật (không phải 404 của router) → báo về hệ thống theo dõi lỗi.
+  useEffect(() => {
+    if (!isRouteErrorResponse(error)) reportError(error, { boundary: 'route' });
+  }, [error]);
   const msg = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : 'Đã có lỗi bất ngờ xảy ra.';
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-4 py-20 text-center">
