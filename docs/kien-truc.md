@@ -118,6 +118,14 @@ Bảng chính: `users`, `refresh_tokens`, `email_tokens`, `provinces`, `wards`, 
 - Vite + React 19 + TypeScript, Tailwind CSS 4, React Router, **TanStack Query** (dữ liệu server), **Zustand** (phiên đăng nhập), React Hook Form + Zod, axios (tự làm mới token khi gặp 401), socket.io-client, Recharts, @dnd-kit (kéo thả hồ sơ), @react-pdf/renderer (xuất CV PDF ngay trên trình duyệt, font Be Vietnam Pro).
 - Route bảo vệ theo vai trò: `/ung-vien/*`, `/nha-tuyen-dung/*`, `/admin/*`.
 - Mọi danh sách đều có 3 trạng thái: đang tải, rỗng, lỗi. Responsive từ mobile.
+- **Mạng chập chờn / máy chủ lỗi:**
+  - thanh báo khi mất mạng và khi có mạng lại (React Query tự tải lại dữ liệu đang xem);
+  - thao tác lưu/gửi khi mất mạng báo lỗi ngay, không treo nút hay tự gửi lại về sau;
+  - mỗi request chờ tối đa 20 giây (upload 120 giây), quá hạn thì báo "Máy chủ phản hồi quá lâu";
+  - thông báo phân biệt rõ: mất mạng / quá thời gian chờ / không tới được máy chủ / máy chủ bận (502–504) / lỗi do API trả về;
+  - truy vấn chỉ tự thử lại 1 lần với lỗi mạng hoặc 5xx, không thử lại lỗi 4xx hay quá thời gian chờ.
+- **Chống bấm 2 lần:** nút gửi bị khóa và hiện vòng quay khi đang xử lý (`Button loading`); nút bật/tắt (lưu tin, theo dõi) bỏ qua cú bấm khi lệnh trước chưa xong; nút thao tác trên danh sách tin bị khóa trong lúc một thao tác đang chạy.
+- **Khôi phục phiên khi tải trang** bằng `POST /auth/session`: khách nhận "chưa đăng nhập" (200) thay vì lỗi 401, nên Console sạch. `/auth/refresh` giữ ý nghĩa 401 = phiên hết hạn cho request đang chạy.
 
 ## 7. Kiểm thử
 
