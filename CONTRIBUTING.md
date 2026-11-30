@@ -73,6 +73,23 @@ Sửa lỗi thì viết test tái hiện lỗi trước, thấy test đỏ rồi
 - PR nhỏ, một chủ đề. Thay đổi lớn thì tách thành nhiều PR.
 - Không gộp code chưa qua CI. Không đưa bí mật (mật khẩu, khóa, token) vào code — dùng GitHub Secrets hoặc file `.env` trên máy chủ.
 
+## 4b. Giao diện dùng chung
+
+Cùng một loại phần tử thì dùng cùng một thành phần, không tự làm kiểu riêng. Test `src/ui-conventions.test.ts`
+quét mã nguồn và báo lỗi nếu vi phạm các mục có đánh dấu ✓.
+
+| Cần | Dùng | |
+|---|---|---|
+| Phân trang danh sách | `Pagination` (`components/ui/pagination`) | ✓ |
+| Nút mũi tên trước/sau, nút chỉ có biểu tượng | `PrevButton`, `NextButton`, `IconButton` (`components/ui/icon-button`) | ✓ |
+| Nhãn (trạng thái, địa điểm, HOT/GẤP…) | `Badge` (soft / solid) — nhãn tin: `JobBadgeTag` | ✓ |
+| Tiêu đề mục nội dung (vạch cam) | `SectionTitle`; đầu khối trang chủ: `SectionHeader` | ✓ |
+| Định dạng số | `formatNumber` (`lib/format`); tiền: `formatSalary`; tỉnh trên thẻ: `shortProvince` | ✓ |
+| Khung nội dung | `Card` (có `as="section"`…) | |
+| Chip lọc chọn một | `ChipGroup`; tab lọc trạng thái: `FilterTabs` | |
+| Thẻ tin / thẻ công ty | `JobCard`, `JobTile` (cùng bộ phận), `CompanyCard` | |
+| Trống / lỗi / đang tải | `EmptyState`, `ErrorState`, `Skeleton` | |
+
 ## 5. Triển khai
 
 - Merge vào `main` → workflow **Deploy** chạy lại toàn bộ test, build image ARM64, chạy thử cả cụm,
