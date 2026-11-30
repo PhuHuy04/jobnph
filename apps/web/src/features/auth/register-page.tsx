@@ -98,6 +98,11 @@ export function RegisterPage() {
         <Field label="Nhập lại mật khẩu" error={errors.confirmPassword?.message}>
           <Input type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
         </Field>
+        <p className="text-xs text-slate-500">
+          Bằng việc tạo tài khoản, bạn đồng ý với{' '}
+          <Link to="/dieu-khoan-su-dung" className="text-brand-700 underline">Điều khoản sử dụng</Link> và{' '}
+          <Link to="/chinh-sach-bao-mat" className="text-brand-700 underline">Chính sách bảo mật</Link>.
+        </p>
         <Button type="submit" variant="accent" className="w-full" loading={mutation.isPending}>
           Tạo tài khoản
         </Button>

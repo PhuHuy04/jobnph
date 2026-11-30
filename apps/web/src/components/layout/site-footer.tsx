@@ -21,6 +21,10 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10 py-4 text-center text-xs">
         <p>Dự án học tập, lấy cảm hứng từ TopCV</p>
+        <nav aria-label="Pháp lý" className="mt-2 flex justify-center gap-4">
+          <Link to="/chinh-sach-bao-mat" className="hover:text-white">Chính sách bảo mật</Link>
+          <Link to="/dieu-khoan-su-dung" className="hover:text-white">Điều khoản sử dụng</Link>
+        </nav>
         <p className="mt-1 text-slate-400">© 2026 JobNPH · Bài cuối khóa Fullstack F8</p>
       </div>
     </footer>
