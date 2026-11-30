@@ -61,7 +61,8 @@ Tài khoản dùng thử không sửa được trang công ty, ảnh đại di�
 - **Xác thực an toàn:**
   - access token ngắn hạn;
   - refresh token xoay vòng trong cookie `httpOnly`, phát hiện token bị dùng lại;
-  - chặn dò mật khẩu theo (IP, email).
+  - chặn dò mật khẩu theo (IP, email);
+  - giới hạn tần suất toàn API, Content-Security-Policy, pool kết nối DB có giới hạn và `statement_timeout`.
 - **Tìm kiếm nhanh trên dữ liệu lớn:** PostgreSQL `unaccent` + `pg_trgm` + index GIN, thử với 1 triệu ứng viên (`seed:big`).
 - **Kiểm thử nhiều tầng (hơn 450 test tự động):**
   - unit và E2E API với PostgreSQL thật;

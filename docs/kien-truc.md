@@ -100,7 +100,13 @@ Bảng chính: `users`, `refresh_tokens`, `email_tokens`, `provinces`, `wards`, 
   - đăng xuất hoặc bị khóa → ngắt đúng phiên đó;
   - thông báo vẫn được lưu DB để xem lại khi không online.
 - **Cron:** mỗi giờ chuyển tin quá hạn sang `EXPIRED`; mỗi đêm dọn token hết hạn.
-- **Bảo mật khác:** `helmet`, CORS theo `APP_URL`, giới hạn tần suất các API nhạy cảm, lọc HTML mô tả tin bằng `sanitize-html`. Cấu hình môi trường được kiểm tra bằng Joi: production không khởi động nếu dùng giá trị mặc định của máy dev.
+- **Bảo mật khác:**
+  - `helmet`, CORS theo `APP_URL`, lọc HTML mô tả tin bằng `sanitize-html`;
+  - giới hạn tần suất 3 tầng: toàn API 600 request/phút/IP, upload 30/phút, đăng nhập/quên mật khẩu/gửi lại email chặt hơn nữa (429 kèm thông báo tiếng Việt);
+  - trang web có Content-Security-Policy (chỉ chạy script của chính trang), Permissions-Policy, HSTS gồm tên miền con;
+  - giới hạn dung lượng file đồng bộ 3 tầng (Nginx = API = trình duyệt, có test đối chiếu);
+  - pool kết nối Postgres có giới hạn, mọi truy vấn có hạn thời gian (`statement_timeout`), transaction bỏ dở bị hủy sau 60 giây;
+  - cấu hình môi trường được kiểm tra bằng Joi: production không khởi động nếu dùng giá trị mặc định của máy dev.
 
 ## 6. Frontend (React)
 - Vite + React 19 + TypeScript, Tailwind CSS 4, React Router, **TanStack Query** (dữ liệu server), **Zustand** (phiên đăng nhập), React Hook Form + Zod, axios (tự làm mới token khi gặp 401), socket.io-client, Recharts, @dnd-kit (kéo thả hồ sơ), @react-pdf/renderer (xuất CV PDF ngay trên trình duyệt, font Be Vietnam Pro).

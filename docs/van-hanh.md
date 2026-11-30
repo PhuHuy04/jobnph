@@ -169,7 +169,20 @@ sudo /opt/jobnph/infra/scripts/restore.sh $(sudo /opt/jobnph/infra/scripts/fetch
 5. Khôi phục dữ liệu thật: `sudo /opt/jobnph/infra/scripts/restore.sh $(sudo /opt/jobnph/infra/scripts/fetch-backup.sh)`.
 6. VM mới sinh JWT secret mới, nên mọi người dùng phải đăng nhập lại. Mật khẩu admin nằm trong `/opt/jobnph/ADMIN_PASSWORD.txt` mới.
 
-## 5. Xử lý khi có cảnh báo
+## 5. Giới hạn và tinh chỉnh
+
+Các giá trị này đặt trong `/opt/jobnph/.env` trên VM. Sau khi sửa, chạy lại workflow Deploy hoặc `sudo docker compose -p jobnph … up -d`.
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `THROTTLE_LIMIT` | 600 | Số request mỗi phút mỗi IP cho toàn API. Quá giới hạn thì trả 429 "Bạn thao tác quá nhanh…". |
+| `THROTTLE_UPLOAD_LIMIT` | 30 | Số lần upload file mỗi phút mỗi IP. |
+| `DB_POOL_MAX` | 10 | Số kết nối Postgres tối đa của một container API. Lúc deploy có 2 container nên tối đa 20, còn Postgres cho 100. |
+| `DB_STATEMENT_TIMEOUT_MS` | 20000 | Truy vấn chạy quá thời gian này thì bị hủy, để không giữ kết nối mãi. |
+
+Muốn thêm nguồn ngoài cho trang web (CDN, font, analytics…) thì phải sửa Content-Security-Policy ở `infra/nginx/snippets/csp.conf`. Nếu không, trình duyệt sẽ chặn nguồn đó. Test `e2e-prod` báo lỗi khi có vi phạm CSP, và CI chạy test này trên cụm dựng thử trước khi deploy.
+
+## 6. Xử lý khi có cảnh báo
 
 | Cảnh báo | Làm gì |
 |---|---|
@@ -177,7 +190,7 @@ sudo /opt/jobnph/infra/scripts/restore.sh $(sudo /opt/jobnph/infra/scripts/fetch
 | X vừa tự khởi động lại | Thường do crash hoặc hết RAM. Xem `ops.sh errors 1h` và `ops.sh metrics`: RAM container có chạm giới hạn trước lúc đó không? |
 | Container dùng ≥ 90% RAM | Tìm nguyên nhân trong log. Có thể tăng `mem_limit` trong `infra/docker-compose.prod.yml` qua một PR. |
 | Ổ đĩa ≥ 85% | Chạy `sudo docker system df` để xem phần nào chiếm chỗ, `sudo docker image prune -a` để xóa image cũ, `sudo du -sh /opt/jobnph/backups` để xem dung lượng sao lưu. |
-| Tải CPU cao | Chạy `ops.sh status` để biết container nào ăn CPU, rồi xem `ops.sh logs api` để tìm request bất thường (bị spam?). |
+| Tải CPU cao | Chạy `ops.sh status` để biết container nào ăn CPU, rồi xem `ops.sh logs api` để tìm request bất thường (bị spam?). Một IP spam sẽ bị trả 429. Nếu bị tấn công từ nhiều IP, hạ tạm `THROTTLE_LIMIT`. |
 | Sao lưu quá hạn / thất bại | Xem `sudo tail -50 /opt/jobnph/backups/backup.log`, rồi chạy tay `sudo /opt/jobnph/infra/scripts/backup.sh`. |
 | Chưa đẩy được ra kho ngoài | Khóa truy cập hết hạn hoặc bị xóa? Bucket đầy (Always Free 20 GB)? Chạy tay `backup.sh` để xem lỗi của rclone. |
 | Kiểm tra khôi phục thất bại | **Ưu tiên cao**: bản sao lưu có thể không dùng được. Chạy `sudo /opt/jobnph/infra/scripts/verify-backup.sh` để xem lỗi. Nếu báo sai mật khẩu, kiểm tra `BACKUP_PASSPHRASE` trên GitHub và trong `.env` có khớp với mật khẩu đã lưu không. |
