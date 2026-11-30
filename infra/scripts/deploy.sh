@@ -186,9 +186,80 @@ install_site() {
   "$EDGE_SITE" install jobnph "$file"
 }
 
+# ---------- 5. Thay container không gián đoạn (blue/green trên cùng một máy) ----------
+# Container mới chạy SONG SONG với container cũ (cùng tên mạng jobnph-api / jobnph-web, Docker DNS trả cả 2 IP).
+# Chỉ khi container mới báo khỏe mới dừng container cũ (tắt êm: xử lý nốt request đang chạy).
+#   - Nginx hỏi lại DNS mỗi 5 giây và tự thử IP còn lại nếu IP cũ không kết nối được (proxy_next_upstream).
+#   - Caddy thử lại tới 10 giây khi không kết nối được web (lb_try_duration trong site.caddy.template).
+# Container mới không khỏe → xóa nó, giữ nguyên container cũ đang phục vụ → người dùng không thấy gì.
+
+# Chờ một container báo healthy (healthcheck). Báo lỗi sớm nếu nó unhealthy hoặc đã thoát.
+wait_container_healthy() {
+  local id=$1 timeout=${2:-180} waited=0 state
+  while [ "$waited" -lt "$timeout" ]; do
+    state=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id" 2>/dev/null || echo gone/none)
+    case "$state" in
+      running/healthy | running/none) return 0 ;;
+      running/unhealthy | exited/* | dead/* | gone/*) log "Container ${id:0:12} hỏng: $state"; return 1 ;;
+    esac
+    sleep 2
+    waited=$((waited + 2))
+  done
+  log "Container ${id:0:12} chưa khỏe sau ${timeout} giây ($state)"
+  return 1
+}
+
+# Thời gian chờ để Nginx (resolver valid=5s) biết IP của container mới trước khi container cũ dừng.
+DNS_SETTLE=${DNS_SETTLE:-7}
+
+rollout() {
+  local svc=$1 old new id count
+  # Container cùng dịch vụ đã dừng (sót lại từ lần lỗi trước) phải xóa: nếu không, "--scale" có thể
+  # bật lại chính nó (image cũ) thay vì tạo container mới.
+  docker ps -aq --filter "label=com.docker.compose.project=jobnph" --filter "label=com.docker.compose.service=$svc" \
+    --filter status=exited --filter status=created --filter status=dead | xargs -r docker rm -f >/dev/null
+  old=$(dc ps -q "$svc")
+  if [ -z "$old" ]; then
+    log "$svc chưa chạy → khởi động lần đầu"
+    dc up -d --no-deps --wait --wait-timeout 180 "$svc"
+    return
+  fi
+  count=$(printf '%s\n' "$old" | wc -l)
+  log "Thay $svc không gián đoạn: bật container mới song song với ${count} container cũ…"
+  dc up -d --no-deps --no-recreate --scale "$svc=$((count + 1))" "$svc"
+  new=$(dc ps -q "$svc" | grep -vxF "$old" || true)
+  if [ -z "$new" ] || ! wait_container_healthy "$new" 180; then
+    log "Container $svc mới không khỏe → hủy, giữ nguyên bản cũ đang chạy"
+    dump_debug
+    [ -n "$new" ] && docker rm -f "$new" >/dev/null 2>&1
+    dc up -d --no-deps --no-recreate --scale "$svc=$count" "$svc" >/dev/null 2>&1 || true
+    return 1
+  fi
+  sleep "$DNS_SETTLE"
+  for id in $old; do
+    log "Tắt êm container $svc cũ ${id:0:12}…"
+    docker stop -t 30 "$id" >/dev/null
+    docker rm "$id" >/dev/null
+  done
+  # Đưa số lượng về 1 trong sổ sách của compose (không tạo/xóa gì thêm).
+  dc up -d --no-deps --no-recreate --scale "$svc=1" "$svc" >/dev/null
+  log "$svc: đã chuyển sang container ${new:0:12}"
+}
+
+# Rollout lỗi: trả .env về image cũ để lần chạy dc tiếp theo (cron sao lưu, ops.sh, khởi động lại máy)
+# không dùng image hỏng; bản cũ vẫn đang phục vụ.
+restore_previous_images() {
+  [ -n "${PREV_API_IMAGE:-}" ] && set_env API_IMAGE "$PREV_API_IMAGE"
+  [ -n "${PREV_WEB_IMAGE:-}" ] && set_env WEB_IMAGE "$PREV_WEB_IMAGE"
+  [ -n "${PREV_API_IMAGE:-}" ] && set_env APP_VERSION "${PREV_API_IMAGE##*:}"
+  log "Đã trả .env về phiên bản trước (${PREV_API_IMAGE##*:})"
+}
+
 main() {
   [ "${SKIP_SYSTEM:-0}" = "1" ] || install_system
   require_edge
+  PREV_API_IMAGE=$(get_env API_IMAGE)
+  PREV_WEB_IMAGE=$(get_env WEB_IMAGE)
   ensure_env
   # Giữ khóa suốt lúc deploy: monitor.sh không báo động nhầm khi container đang được thay.
   exec 9>"$DEPLOY_LOCK"
@@ -222,7 +293,16 @@ main() {
   log "Đặt mật khẩu admin theo .env…"
   dc run --rm --no-deps api node dist/database/seeds/run-seed.js admin
 
-  log "Khởi động toàn bộ dịch vụ…"
+  # API trước (web mới có thể cần API mới; web cũ vẫn chạy được với API mới vì API chỉ thêm, không bớt).
+  local svc
+  for svc in api web; do
+    if ! rollout "$svc"; then
+      restore_previous_images
+      die "Bản mới của $svc không khỏe — đã giữ nguyên bản cũ, web không bị gián đoạn"
+    fi
+  done
+
+  log "Đồng bộ các dịch vụ còn lại…"
   if ! dc up -d --remove-orphans --wait --wait-timeout 180; then
     dump_debug
     die "Dịch vụ không khỏe sau 180 giây"

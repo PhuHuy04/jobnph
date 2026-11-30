@@ -49,6 +49,17 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Giống HEALTHCHECK trong Dockerfile, thêm start_interval: lúc mới bật kiểm tra 2 giây/lần
+    # → container mới được xác nhận khỏe nhanh, deploy (thay container song song) nhanh hơn.
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api/v1/health | grep -q ''"status":"ok"''']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+      start_interval: 2s
+    # Tắt êm: chờ tối đa 30 giây cho request đang xử lý xong (app.enableShutdownHooks).
+    stop_grace_period: 30s
     mem_limit: 768m
     logging: *logging
 
@@ -70,10 +81,15 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/nginx-health | grep -q ok']
+      # Kiểm tra cả Nginx lẫn đường tới API (qua chính Nginx) — container web mới chỉ được coi là
+      # khỏe khi đã phục vụ được request thật.
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/nginx-health | grep -q ok && wget -qO- http://127.0.0.1/api/v1/health | grep -q ''"status":"ok"''']
       interval: 15s
       timeout: 5s
-      retries: 5
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    stop_grace_period: 30s
     mem_limit: 256m
     logging: *logging
 
