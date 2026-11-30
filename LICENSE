@@ -1,0 +1,21 @@
+Copyright (c) 2026 PhuHuy04 (https://github.com/PhuHuy04). All rights reserved.
+
+JobNPH is a personal learning project (F8 Fullstack course final project). The source code is
+published so that it can be read and evaluated, for example by instructors and recruiters.
+
+Permission is granted to view the source code and to run it locally for the sole purpose of
+reviewing or evaluating the project.
+
+No other rights are granted. Without prior written permission from the copyright holder you may
+not copy, modify, merge, publish, distribute, sublicense, sell, or deploy this software or any
+substantial part of it, or present it as your own work.
+
+Third-party components keep their own licenses, including:
+  - Be Vietnam Pro font: SIL Open Font License 1.1 (apps/web/public/fonts/OFL.txt)
+  - Avataaars by Pablo Stanley, via DiceBear (free for personal and commercial use)
+  - npm dependencies: see each package's license
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE
+USE OF THE SOFTWARE.
