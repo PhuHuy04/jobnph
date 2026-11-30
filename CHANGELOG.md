@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Staging environment at `staging.jobnph.click`: a separate compose project on the same VM (own database, uploads,
+  `.env`, secrets) with demo data only. Pages require basic auth (API, Socket.IO and health do not), responses carry
+  `X-Robots-Tag: noindex`, no `www.` site, email sending is disabled (`MAIL_DISABLED`), no backups or monitoring cron,
+  smaller memory limits. After a merge, Deploy goes to staging automatically, verifies it (curl + Playwright through
+  basic auth) and only then waits for production approval; enabled with the `STAGING_ENABLED` variable.
+- Rollback can target staging or production.
 - Network status banner on every page: offline notice that explains what happens to save/send actions, and a short
   "back online" notice (data refetches automatically).
 - `POST /auth/session` restores the session on page load and answers "not signed in" with 200 instead of 401, so

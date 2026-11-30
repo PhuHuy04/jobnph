@@ -72,6 +72,7 @@ Tài khoản dùng thử không sửa được trang công ty, ảnh đại di�
 - **CI/CD hoàn chỉnh:**
   - build image ARM64;
   - chạy thử cả cụm production trên CI trước khi triển khai (deploy 2 lần liên tiếp phải giữ nguyên dữ liệu);
+  - merge xong tự deploy lên **staging** để kiểm tra trước, đạt mới deploy production (cần duyệt);
   - tự deploy lên Oracle Cloud sau khi merge, **không gián đoạn** (blue/green, CI kiểm chứng 0 request lỗi lúc deploy);
   - rollback một nút về bất kỳ bản nào đã build;
   - HTTPS tự gia hạn, sao lưu hằng đêm (mã hóa, đẩy ra Object Storage, mỗi tuần tự kiểm tra khôi phục được).
