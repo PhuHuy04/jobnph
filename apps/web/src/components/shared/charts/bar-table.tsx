@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { formatNumber } from '@/lib/format';
 
 type Row = { key: string | number; label: ReactNode; value: number; note?: string };
 
@@ -24,7 +25,7 @@ export function BarTable({ title, rows, valueHeader }: { title: string; rows: Ro
                   <div className="h-2.5 flex-1 rounded-full bg-slate-100" aria-hidden="true">
                     <div className="h-full rounded-full bg-brand-600" style={{ width: `${(r.value / max) * 100}%`, minWidth: r.value ? 4 : 0 }} />
                   </div>
-                  <span className="w-20 text-right tabular-nums text-slate-700">{r.value.toLocaleString('vi-VN')}{r.note && <span className="text-xs text-slate-400"> {r.note}</span>}</span>
+                  <span className="w-20 text-right tabular-nums text-slate-700">{formatNumber(r.value)}{r.note && <span className="text-xs text-slate-400"> {r.note}</span>}</span>
                 </div>
               </td>
             </tr>

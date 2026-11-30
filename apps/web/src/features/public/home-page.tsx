@@ -4,9 +4,11 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { getCompanies } from '@/api/endpoints/companies';
 import { qk } from '@/api/query-keys';
-import { CompanyLogo } from '@/components/shared/company-logo';
+import { CompanyCard } from '@/components/shared/company-card';
 import { LocationSelect } from '@/components/shared/location-select';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { SectionHeader } from '@/components/ui/section';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toSearchParams } from '@/lib/job-filters';
@@ -14,7 +16,7 @@ import { BannerCarousel } from './home/banner-carousel';
 import { CategoryMenu } from './home/category-menu';
 import { FeaturedJobs } from './home/featured-jobs';
 
-const TOP_COMPANIES = { page: 1, limit: 12 };
+const TOP_COMPANIES = { page: 1, limit: 6 };
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -63,36 +65,33 @@ export function HomePage() {
   );
 }
 
-/** Lưới logo "Công ty nổi bật" (các công ty đã xác minh). */
+/** "Công ty nổi bật": cùng thẻ công ty với trang /cong-ty. */
 function TopCompanies() {
   const companies = useQuery({ queryKey: qk.companies.list(TOP_COMPANIES), queryFn: () => getCompanies(TOP_COMPANIES) });
   return (
-    <section aria-labelledby="top-companies" className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100 sm:p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 id="top-companies" className="text-xl font-bold text-brand-800 sm:text-2xl">
-          Công ty nổi bật
-        </h2>
-        <Link to="/cong-ty" className="flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-          Xem tất cả <ArrowRight className="size-4" />
-        </Link>
-      </div>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <Card as="section" aria-labelledby="top-companies" className="sm:p-6">
+      <SectionHeader
+        id="top-companies"
+        title="Công ty nổi bật"
+        action={
+          <Link to="/cong-ty" className="flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
+            Xem tất cả <ArrowRight className="size-4" />
+          </Link>
+        }
+      />
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {companies.isPending
           ? Array.from({ length: 6 }, (_, k) => (
               <li key={k}>
-                <Skeleton className="h-40 rounded-xl" />
+                <Skeleton className="h-36 rounded-xl" />
               </li>
             ))
           : companies.data?.items.map((c) => (
-              <li key={c.id}>
-                <Link to={`/cong-ty/${c.slug}`} className="flex h-full flex-col items-center rounded-xl border border-slate-200 p-4 text-center transition-shadow hover:border-brand-200 hover:shadow-md">
-                  <CompanyLogo name={c.name} url={c.logoUrl} className="size-20" />
-                  <p className="mt-3 line-clamp-2 text-sm font-semibold text-slate-900">{c.name}</p>
-                  <p className="mt-auto pt-2 text-xs font-medium text-brand-700">{c.openJobCount.toLocaleString('vi-VN')} việc làm</p>
-                </Link>
+              <li key={c.id} className="grid">
+                <CompanyCard company={c} />
               </li>
             ))}
       </ul>
-    </section>
+    </Card>
   );
 }

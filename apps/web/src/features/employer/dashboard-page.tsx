@@ -11,6 +11,7 @@ import { PageTitle } from '@/components/ui/card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { useStatsDays } from '@/hooks/use-stats-days';
 import { statusBreakdown, sumCounts } from '@/lib/stats';
+import { formatNumber } from '@/lib/format';
 
 /** /nha-tuyen-dung — tổng quan tuyển dụng của công ty. */
 export function EmployerDashboardPage() {
@@ -48,7 +49,7 @@ export function EmployerDashboardPage() {
                 {s.topJobs.map((j) => (
                   <li key={j.id} className="flex items-center justify-between gap-3 py-2">
                     <Link to={`/nha-tuyen-dung/tin-tuyen-dung/${j.id}/ung-vien`} className="min-w-0 truncate text-brand-700 hover:underline">{j.title}</Link>
-                    <span className="shrink-0 text-xs text-slate-500 tabular-nums">{j.applicationCount} hồ sơ · {j.viewCount.toLocaleString('vi-VN')} lượt xem</span>
+                    <span className="shrink-0 text-xs text-slate-500 tabular-nums">{j.applicationCount} hồ sơ · {formatNumber(j.viewCount)} lượt xem</span>
                   </li>
                 ))}
               </ol>

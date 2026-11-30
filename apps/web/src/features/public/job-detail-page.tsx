@@ -10,6 +10,8 @@ import { FollowButton } from '@/components/shared/follow-button';
 import { JobCard } from '@/components/shared/job-card';
 import { SaveJobButton } from '@/components/shared/save-job-button';
 import { Badge } from '@/components/ui/badge';
+import { SectionTitle } from '@/components/ui/section';
+import { JobBadgeTag } from '@/components/shared/job-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { RichText } from '@/components/ui/rich-text';
@@ -39,6 +41,7 @@ export function JobDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <Card>
+            <JobBadgeTag job={j} className="mb-2" />
             <h1 className="text-xl font-bold text-slate-900 [overflow-wrap:anywhere] sm:text-2xl">{j.title}</h1>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Info icon={<Wallet />} label="Mức lương" value={formatSalary(j)} highlight />
@@ -79,7 +82,7 @@ export function JobDetailPage() {
 
           {related.data && related.data.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold text-slate-900">Việc làm liên quan</h2>
+              <SectionTitle>Việc làm liên quan</SectionTitle>
               <div className="space-y-3">
                 {related.data.map((r) => <JobCard key={r.id} job={r} />)}
               </div>
@@ -107,7 +110,7 @@ export function JobDetailPage() {
             </div>
           </Card>
           <Card>
-            <h2 className="mb-3 font-semibold text-slate-900">Thông tin chung</h2>
+            <SectionTitle>Thông tin chung</SectionTitle>
             <dl className="space-y-2 text-sm">
               <Row icon={<Building2 />} label="Cấp bậc">{labels.jobLevel[j.level]}</Row>
               <Row icon={<Briefcase />} label="Hình thức">{labels.workType[j.workType]}</Row>
@@ -196,7 +199,7 @@ function Info({ icon, label, value, highlight }: { icon: ReactNode; label: strin
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 border-l-4 border-accent-500 pl-3 text-lg font-semibold text-slate-900">{title}</h2>
+      <SectionTitle>{title}</SectionTitle>
       {children}
     </section>
   );

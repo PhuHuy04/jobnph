@@ -20,7 +20,7 @@ import { AVATARS_PER_GENDER, avatarSvg, type AvatarGender } from './avatars.js';
 import { COVER_PATTERNS, coverSvg } from './covers.js';
 import { logoSvg, logoVariant } from './logos.js';
 import { DEMO_MARK } from '../demo.seed.js';
-import { demoCompany, LEGACY_DEMO_NAME } from '../data/companies.js';
+import { demoCompany } from '../data/companies.js';
 import { toSlug, uniqueSlug } from '../../../common/utils/slug.js';
 
 const FONT_DIR = fileURLToPath(new URL('./fonts/', import.meta.url));
@@ -118,9 +118,10 @@ export async function runDemoImages(ds: DataSource, { uploadDir, log = () => und
 }
 
 /**
- * Công ty demo còn tên kiểu cũ ("Công ty TNHH Sao Mai 12") → đổi sang bộ tên mới (demoCompany),
- * kèm slug, website, email và phần giới thiệu. Thứ tự theo id nên kết quả giống hệt seed mới.
- * Tên/slug công ty thật không bao giờ bị đổi; slug trùng thì thêm hậu tố -2, -3…
+ * Tên công ty demo luôn theo bộ tên hiện hành (demoCompany): công ty còn tên kiểu cũ ("Công ty TNHH Sao Mai 12")
+ * hoặc tên đã bị loại khỏi bộ tên (trùng thương hiệu thật) → đổi tên, kèm slug, website, email, giới thiệu.
+ * Tài khoản demo bị khóa sửa hồ sơ công ty nên tên này hoàn toàn do seed quản lý. Thứ tự theo id nên kết quả
+ * giống hệt seed mới. Công ty thật không bao giờ bị đổi; slug trùng thì thêm hậu tố -2, -3…
  */
 async function renameLegacyCompanies(ds: DataSource): Promise<number> {
   const rows: { id: number; name: string }[] = await ds.query(
@@ -129,8 +130,8 @@ async function renameLegacyCompanies(ds: DataSource): Promise<number> {
   );
   let renamed = 0;
   for (const [i, row] of rows.entries()) {
-    if (!LEGACY_DEMO_NAME.test(row.name)) continue;
     const p = demoCompany(i);
+    if (row.name === p.name) continue;
     const slug = await uniqueSlug(toSlug(p.name), async (s) => (await ds.query(`SELECT 1 FROM companies WHERE slug = $1 AND id <> $2`, [s, row.id])).length > 0);
     await ds.query(
       `UPDATE companies SET name = $2, slug = $3, website = $4, email = $5, description = $6 WHERE id = $1`,

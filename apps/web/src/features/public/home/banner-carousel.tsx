@@ -1,7 +1,8 @@
-import { BadgeCheck, ChevronLeft, ChevronRight, Download, FileText, LayoutGrid, MousePointerClick, ShieldCheck, Sparkles, TrendingUp, Zap } from 'lucide-react';
+import { BadgeCheck, Download, FileText, LayoutGrid, MousePointerClick, ShieldCheck, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { NextButton, PrevButton } from '@/components/ui/icon-button';
 import { useCategories } from '@/hooks/use-catalog';
 import { cn } from '@/lib/cn';
 
@@ -89,7 +90,7 @@ export function BannerCarousel() {
     <section
       aria-roledescription="carousel"
       aria-label="Giới thiệu JobNPH"
-      className={cn('relative h-[23rem] overflow-hidden rounded-2xl bg-gradient-to-br shadow-sm sm:h-[22rem] md:h-[21rem]', s.bg)}
+      className={cn('relative h-[23rem] overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br shadow-sm sm:h-[22rem] md:h-[21rem]', s.bg)}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -128,12 +129,8 @@ export function BannerCarousel() {
           ))}
         </div>
         <div className="hidden gap-2 sm:flex">
-          <button type="button" aria-label="Banner trước" onClick={() => go(-1)} className="flex size-8 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow ring-1 ring-slate-200 hover:bg-white">
-            <ChevronLeft className="size-4" />
-          </button>
-          <button type="button" aria-label="Banner sau" onClick={() => go(1)} className="flex size-8 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow ring-1 ring-slate-200 hover:bg-white">
-            <ChevronRight className="size-4" />
-          </button>
+          <PrevButton variant="floating" size="sm" label="Banner trước" onClick={() => go(-1)} />
+          <NextButton variant="floating" size="sm" label="Banner sau" onClick={() => go(1)} />
         </div>
       </div>
     </section>

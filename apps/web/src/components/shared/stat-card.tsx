@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { formatNumber } from '@/lib/format';
 
 /** Thẻ số liệu: nhãn + số lớn (+ ghi chú). role=group + aria-label để trình đọc màn hình đọc thành cặp. */
 export function StatCard({ label, value, hint, icon }: { label: string; value: number; hint?: ReactNode; icon?: ReactNode }) {
@@ -8,7 +9,7 @@ export function StatCard({ label, value, hint, icon }: { label: string; value: n
         <span className="min-w-0">{label}</span>
         {icon && <span className="text-slate-400" aria-hidden="true">{icon}</span>}
       </div>
-      <p className="mt-1 text-2xl font-bold sm:text-3xl tabular-nums text-slate-900">{value.toLocaleString('vi-VN')}</p>
+      <p className="mt-1 text-2xl font-bold sm:text-3xl tabular-nums text-slate-900">{formatNumber(value)}</p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
   );

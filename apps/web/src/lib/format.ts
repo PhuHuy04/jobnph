@@ -51,3 +51,6 @@ export function formatFileSize(bytes: number | null): string {
 
 /** Rút gọn tên tỉnh cho thẻ nhỏ: "Thành phố Hồ Chí Minh" → "Hồ Chí Minh", "Tỉnh Bắc Ninh" → "Bắc Ninh". */
 export const shortProvince = (name: string) => name.replace(/^(Thành phố|Tỉnh)\s+/, '');
+
+/** Số theo kiểu Việt Nam: 12.345. Dùng hàm này thay vì gọi toLocaleString rải rác. */
+export const formatNumber = (n: number) => n.toLocaleString('vi-VN');

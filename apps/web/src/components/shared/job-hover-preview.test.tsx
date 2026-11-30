@@ -26,3 +26,12 @@ describe('Xem nhanh khi di chuột lên tin', () => {
     expect(detailCalls).toBe(1);
   });
 });
+
+describe('Nhãn HOT / GẤP không lẫn vào tiêu đề tin', () => {
+  it('tiêu đề <h3> chỉ chứa tên tin, nhãn nằm cạnh', () => {
+    server.use(http.get('/api/v1/saved-jobs/ids', () => HttpResponse.json([])));
+    renderWithProviders(<JobTile job={jobCard({ viewCount: 5000 })} />);
+    expect(screen.getByText('Hot')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(/^Kế toán tổng hợp$/);
+  });
+});

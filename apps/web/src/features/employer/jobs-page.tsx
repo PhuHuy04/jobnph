@@ -17,7 +17,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { FilterTabs } from '@/components/ui/tabs';
 import { useMyCompany } from '@/hooks/use-my-company';
-import { formatDate, formatSalary } from '@/lib/format';
+import { formatDate, formatSalary, formatNumber } from '@/lib/format';
 import { jobActions } from '@/lib/job-status';
 import { labels } from '@/lib/labels';
 
@@ -107,7 +107,7 @@ export function EmployerJobsPage() {
                       </td>
                       <td data-label="Trạng thái" className="px-4 py-3"><JobStatusBadge status={j.status} /></td>
                       <td data-label="Hồ sơ" className="px-4 py-3 text-right">{j.applicationCount}</td>
-                      <td data-label="Lượt xem" className="px-4 py-3 text-right">{j.viewCount.toLocaleString('vi-VN')}</td>
+                      <td data-label="Lượt xem" className="px-4 py-3 text-right">{formatNumber(j.viewCount)}</td>
                       <td data-label="Hạn nộp" className="px-4 py-3">{j.dueDate ? formatDate(j.dueDate) : '—'}</td>
                       <td data-label="Thao tác" className="px-4 py-3">
                         <div className="flex justify-end gap-1">

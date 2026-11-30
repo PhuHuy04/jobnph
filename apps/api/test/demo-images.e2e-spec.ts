@@ -6,7 +6,7 @@ import { DataSource } from 'typeorm';
 import { UserRole } from '../src/common/enums.js';
 import { demoKey, runDemoImages } from '../src/database/seeds/demo-images/index.js';
 import { brandOf } from '../src/database/seeds/demo-images/logos.js';
-import { demoCompany } from '../src/database/seeds/data/companies.js';
+import { demoCompany, REAL_BRANDS } from '../src/database/seeds/data/companies.js';
 import { createUser } from './utils/factories.js';
 import { resetDb } from './utils/db.js';
 import { createTestApp } from './utils/test-app.js';
@@ -46,7 +46,8 @@ describe('Ảnh minh họa dữ liệu demo (seed images)', () => {
     await mkdir(join(root, 'logo/2026/11'), { recursive: true });
     await writeFile(join(root, 'logo/2026/11/lion.png'), PNG);
     const demoA = await company('Công ty TNHH Đại Việt 3', 0, 'logo/2026/11/lion.png');
-    const demoB = await company('Công ty TNHH Đại Việt 8', 0);
+    // Tên đã bị loại khỏi bộ tên (trùng thương hiệu thật) cũng phải được đổi
+    const demoB = await company('Công ty Cổ phần Nội thất Hòa Phát', 0);
     const real = await company('Công ty Thật', null, 'logo/2026/11/real.png');
 
     const male = await createUser(ds, { role: UserRole.CANDIDATE });
@@ -77,7 +78,7 @@ describe('Ảnh minh họa dữ liệu demo (seed images)', () => {
       expect(logo.subarray(0, 4)).toEqual(PNG); // PNG thật
       expect(existsSync(join(root, r.cover_key!))).toBe(true);
     }
-    // Hai công ty cùng tên thương hiệu vẫn có logo khác nhau
+    // Hai công ty khác nhau có logo khác nhau
     const [a, b] = await Promise.all([readFile(join(root, byId.get(demoA)!.logo_key!)), readFile(join(root, byId.get(demoB)!.logo_key!))]);
     expect(a.equals(b)).toBe(false);
     expect(existsSync(join(root, 'logo/2026/11/lion.png'))).toBe(false);
@@ -101,9 +102,10 @@ describe('Ảnh minh họa dữ liệu demo (seed images)', () => {
     expect(brandOf('Công ty TNHH Pixel Forge Việt Nam')).toEqual({ brand: 'Pixel Forge', initials: 'PF' });
   });
 
-  it('bộ tên mới: 300 công ty đầu không trùng tên, có tên miền và giới thiệu riêng', () => {
+  it('bộ tên mới: 300 công ty đầu không trùng tên, không dùng thương hiệu thật, có tên miền và giới thiệu riêng', () => {
     const list = Array.from({ length: 300 }, (_, i) => demoCompany(i));
     expect(new Set(list.map((c) => c.name)).size).toBe(300);
+    for (const c of list) expect(REAL_BRANDS.has(c.brand)).toBe(false);
     for (const c of list.slice(0, 20)) {
       expect(c.domain).toMatch(/^[a-z0-9]+-[a-z]+\.vn$/);
       expect(c.description).toContain(c.name);

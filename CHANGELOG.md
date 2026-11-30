@@ -30,6 +30,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Candidate avatars shown in the employer applicant table, board and application detail.
 
 ### Changed
+- UI consistency pass: one shared component per pattern. The home "Việc làm nổi bật" list now uses the
+  same numbered `Pagination` as every other list (was "1 / 213 trang"); all prev/next arrows use
+  `PrevButton`/`NextButton`; HOT/GẤP badges come from one `JobBadgeTag` and also appear on search results
+  and the job page; section headings use `SectionTitle`; home blocks use `Card`/`SectionHeader`; "Công ty
+  nổi bật" uses the same `CompanyCard` as /cong-ty; numbers go through `formatNumber`; province names on
+  cards are shortened the same way everywhere. A source-scanning test enforces these rules.
+- Job card headings contain only the job title (badges sit next to them, outside the heading).
+- Demo company names no longer reuse well-known real brands (e.g. Hòa Phát, Phúc Long, Thiên Long);
+  affected demo companies are renamed on deploy.
 - Home banners all share one fixed height and rotate every 5 s (was 6 s); the category column
   matches the banner height and keeps room for 6 rows on every page. Carousel, category and
   announcement arrows no longer move between clicks, and announcement arrows are 32 px targets.
