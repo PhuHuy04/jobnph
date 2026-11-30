@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { ProtectedRoute } from './protected-route';
 
 const routes = [
+  { path: '/', element: <p>Trang chủ</p> },
   { path: '/dang-nhap', element: <p>Trang đăng nhập</p> },
   {
     element: <ProtectedRoute roles={['ADMIN']} />,
@@ -24,6 +25,13 @@ describe('ProtectedRoute — chặn theo đăng nhập và vai trò', () => {
     expect(await screen.findByText('Trang đăng nhập')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/dang-nhap');
     expect(router.state.location.search).toBe('?redirect=%2Fung-vien%2Fcv%3Fx%3D1');
+  });
+
+  it('rời đi chủ động (clear("/"), vd vừa xóa tài khoản) → về trang chủ, không hỏi đăng nhập', async () => {
+    useAuthStore.getState().clear('/');
+    const { router } = renderRoutes(routes, '/ung-vien/cv');
+    expect(await screen.findByText('Trang chủ')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('NTD vào /admin/cong-ty → thấy "Bạn không có quyền truy cập trang này"', async () => {

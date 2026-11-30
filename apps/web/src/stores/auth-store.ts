@@ -12,16 +12,19 @@ type AuthState = {
   status: 'unknown' | 'guest' | 'authenticated';
   accessToken: string | null;
   user: AuthUser | null;
+  /** Đăng xuất CHỦ ĐỘNG tới một trang cụ thể (vd sau khi xóa tài khoản → '/'), thay vì trang đăng nhập. */
+  leaveTo: string | null;
   setSession: (s: LoginResponse) => void;
   setUser: (u: AuthUser) => void;
-  clear: () => void;
+  clear: (leaveTo?: string) => void;
 };
 
 export const useAuthStore = create<AuthState>()((set) => ({
   status: 'unknown',
   accessToken: null,
   user: null,
-  setSession: ({ accessToken, user }) => set({ status: 'authenticated', accessToken, user }),
+  leaveTo: null,
+  setSession: ({ accessToken, user }) => set({ status: 'authenticated', accessToken, user, leaveTo: null }),
   setUser: (user) => set({ user }),
-  clear: () => set({ status: 'guest', accessToken: null, user: null }),
+  clear: (leaveTo) => set({ status: 'guest', accessToken: null, user: null, leaveTo: leaveTo ?? null }),
 }));

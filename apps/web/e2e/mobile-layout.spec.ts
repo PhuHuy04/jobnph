@@ -52,7 +52,7 @@ test('trang công khai không tràn ngang', async ({ page }) => {
 
 test('ứng viên: các trang không tràn ngang, menu ☰ có khu ứng viên', async ({ page }) => {
   await login(page, 'uv1@jobnph.local');
-  for (const p of ['viec-da-ung-tuyen', 'viec-da-luu', 'cong-ty-theo-doi', 'cv', 'cv/tao', 'ho-so', 'thong-bao']) {
+  for (const p of ['viec-da-ung-tuyen', 'viec-da-luu', 'cong-ty-theo-doi', 'cv', 'cv/tao', 'ho-so', 'thong-bao', 'tai-khoan']) {
     await expectNoOverflow(page, `/ung-vien/${p}`);
   }
   await expectNoOverflow(page, await firstLink(page, '/ung-vien/viec-da-ung-tuyen', 'a[href^="/ung-vien/viec-da-ung-tuyen/"]'));
