@@ -12,6 +12,8 @@
 #   5b) deploy lần 2 KHÔNG gián đoạn: gọi web liên tục trong lúc thay container → không request nào lỗi
 #  13) image mới hỏng → deploy dừng, bản cũ vẫn phục vụ không gián đoạn, .env trả về bản cũ
 #  15) (SMOKE_E2E=1) Playwright e2e-prod trên cụm vừa dựng: CSP không chặn gì, PDF, WebSocket, 413 JSON
+#  16) staging chạy song song production trên cùng máy: tách biệt hoàn toàn, cần mật khẩu xem trang
+#      (API thì không), noindex, không www, không gửi mail; production không bị ảnh hưởng
 #  14) sao lưu: bản trên VM + kho S3 (mã hóa), kiểm tra khôi phục, sai mật khẩu bị phát hiện,
 #      từ chối đẩy bản chưa mã hóa, tải từ kho về + khôi phục thật trả lại đúng dữ liệu
 # Dùng: API_IMAGE=... WEB_IMAGE=... infra/scripts/test/deploy-local.sh
@@ -41,7 +43,10 @@ check() { local name=$1; shift; if "$@"; then pass "$name"; else fail "$name"; f
 # Chờ health (giống deploy.sh): wait_health <url> [tham số curl]
 wait_health() { local url=$1; shift; for _ in $(seq 1 60); do curl -fsS --max-time 5 "$@" "$url" 2>/dev/null | grep -q '"status":"ok"' && return 0; sleep 2; done; return 1; }
 ec() { docker compose -p edge -f "$EDGE_HOME/edge/docker-compose.yml" "$@"; }
+STG_DIR=$(mktemp -d)
+sdc() { docker compose -p jobnph-staging -f "$STG_DIR/infra/docker-compose.prod.yml" -f "$STG_DIR/infra/docker-compose.staging.yml" --env-file "$STG_DIR/.env" "$@"; }
 cleanup() {
+  sdc down -v --remove-orphans >/dev/null 2>&1 || true
   docker rm -f jobnph-s3test >/dev/null 2>&1 || true
   docker network rm jobnph-s3test >/dev/null 2>&1 || true
   dc down -v --remove-orphans >/dev/null 2>&1 || true
@@ -162,7 +167,7 @@ check "healthcheck web vẫn ok" web_health
 echo "== 9. Cô lập: JobNPH không dính tới dự án khác =="
 check "không container jobnph nào mở cổng ra máy" test -z "$(docker ps --filter label=com.docker.compose.project=jobnph --format '{{.Ports}}' | grep -E '0\.0\.0\.0:|\[::\]:' || true)"
 on_edge=$(docker network inspect edge --format '{{range .Containers}}{{.Name}} {{end}}')
-check "mạng edge chỉ có cổng vào + web (có: $on_edge)" sh -c 'for c in $1; do case $c in edge-caddy|jobnph-web-[0-9]*) ;; *) exit 1;; esac; done' _ "$on_edge"
+check "mạng edge chỉ có cổng vào + web (có: $on_edge)" sh -c 'for c in $1; do case $c in edge-caddy|jobnph-web-[0-9]*|jobnph-staging-web-[0-9]*) ;; *) exit 1;; esac; done' _ "$on_edge"
 check "api, postgres không ở mạng edge" sh -c '! printf "%s" "$1" | grep -qE "jobnph-(api|postgres)"' _ "$on_edge"
 # IP thật: Nginx phải ghi IP người gọi (qua real_ip), không phải IP của Caddy; header giả bị Caddy bỏ.
 caddy_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "edge").IPAddress}}' edge-caddy)
@@ -295,6 +300,48 @@ if [ "${SMOKE_E2E:-0}" = "1" ]; then
     pass "Playwright e2e-prod (CSP, PDF, WebSocket, đăng nhập) trên cụm dựng thử"
   else
     fail "Playwright e2e-prod trên cụm dựng thử"
+  fi
+fi
+
+echo "== 16. Staging chạy song song, tách biệt =="
+cp -r "$REPO/infra" "$STG_DIR/"
+STG_PASS='ci staging pass 123'
+SURL=https://staging.localhost
+scurl() { curl -sk --resolve staging.localhost:443:127.0.0.1 "$@"; }
+prod_users_before=$(users_count)
+if APP_ENV=staging APP_DIR="$STG_DIR" DOMAIN=staging.localhost STAGING_BASIC_AUTH_USER=ci STAGING_BASIC_AUTH_PASSWORD="$STG_PASS" \
+  "$STG_DIR/infra/scripts/deploy.sh" > "$STG_DIR/deploy.log" 2>&1; then
+  pass "deploy.sh staging exit 0"
+else
+  tail -40 "$STG_DIR/deploy.log" | redact
+  fail "deploy.sh staging lỗi"
+fi
+check "staging là project riêng (jobnph-staging), CSDL + upload riêng" sh -c 'docker volume ls -q | grep -qx jobnph-staging_pgdata && docker volume ls -q | grep -qx jobnph-staging_uploads'
+check "mật khẩu CSDL staging khác production" sh -c '[ "$(grep ^POSTGRES_PASSWORD= "$1/.env")" != "$(grep ^POSTGRES_PASSWORD= "$2/.env")" ]' _ "$STG_DIR" "$APP_DIR"
+check "staging: health qua HTTPS (API không cần mật khẩu)" sh -c 'curl -sk --resolve staging.localhost:443:127.0.0.1 https://staging.localhost/api/v1/health | grep -q "\"status\":\"ok\""'
+check "staging: trang web không có mật khẩu → 401" test "$(scurl -o /dev/null -w '%{http_code}' "$SURL/")" = 401
+check "staging: sai mật khẩu → 401" test "$(scurl -o /dev/null -w '%{http_code}' -u ci:sai "$SURL/")" = 401
+check "staging: đúng mật khẩu → trang React" sh -c 'curl -sk --resolve staging.localhost:443:127.0.0.1 -u "ci:$1" https://staging.localhost/viec-lam | grep -q "<div id=\"root\">"' _ "$STG_PASS"
+check "staging: Socket.IO không cần mật khẩu (đã có JWT)" sh -c 'curl -sk --resolve staging.localhost:443:127.0.0.1 "https://staging.localhost/socket.io/?EIO=4&transport=polling" | grep -q "^0{\"sid\""'
+check "staging: X-Robots-Tag noindex (kể cả trang 401)" sh -c 'curl -skI --resolve staging.localhost:443:127.0.0.1 https://staging.localhost/ | grep -qi "^x-robots-tag: noindex"'
+check "production KHÔNG có noindex" sh -c '! curl -skI https://localhost/ | grep -qi "^x-robots-tag"'
+check "staging: runtime-config báo môi trường staging" sh -c 'curl -sk --resolve staging.localhost:443:127.0.0.1 -u "ci:$1" https://staging.localhost/runtime-config.js | grep -q "\"environment\":\"staging\""' _ "$STG_PASS"
+check "staging: không có www (không xin chứng chỉ vô ích)" sh -c '! grep -q "www\.staging" "$1/edge-site.caddy"' _ "$STG_DIR"
+check "staging: tắt gửi mail, không giữ mật khẩu Gmail" sh -c 'grep -qx "MAIL_DISABLED=true" "$1/.env" && ! grep -q "ci smtp secret value" "$1/.env"' _ "$STG_DIR"
+check "staging: file mật khẩu chỉ chứa mã băm" sh -c '! grep -qF "$2" "$1/staging.htpasswd" && grep -q "^ci:\$apr1\$" "$1/staging.htpasswd"' _ "$STG_DIR" "$STG_PASS"
+check "staging: log deploy không lộ mật khẩu xem trang" sh -c '! grep -qF "$2" "$1/deploy.log"' _ "$STG_DIR" "$STG_PASS"
+reg=$(scurl -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d '{"email":"chi-tren-staging@example.com","password":"Matkhau123","role":"CANDIDATE","fullName":"Thử Staging"}' "$SURL/api/v1/auth/register")
+check "đăng ký trên staging được ($reg)" test "$reg" = 201
+check "dữ liệu staging không lọt sang production" test "$(users_count)" = "$prod_users_before"
+check "production vẫn khỏe" sh -c 'curl -fsSk https://localhost/api/v1/health | grep -q ok'
+check "cổng vào có cả 2 site" sh -c 'ls "$1"/edge/config/sites/jobnph.caddy "$1"/edge/config/sites/jobnph-staging.caddy >/dev/null' _ "$EDGE_HOME"
+if [ "${SMOKE_E2E:-0}" = "1" ]; then
+  if (cd "$REPO/apps/web" && BASE_URL=$SURL IGNORE_HTTPS_ERRORS=1 BASIC_AUTH_USER=ci BASIC_AUTH_PASSWORD="$STG_PASS" \
+    npx playwright test -c playwright.prod.config.ts --reporter=list); then
+    pass "Playwright e2e-prod trên staging (qua basic auth)"
+  else
+    fail "Playwright e2e-prod trên staging"
   fi
 fi
 
