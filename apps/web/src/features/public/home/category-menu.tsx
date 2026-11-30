@@ -1,6 +1,8 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { Card } from '@/components/ui/card';
+import { NextButton, PrevButton } from '@/components/ui/icon-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCategories } from '@/hooks/use-catalog';
 
@@ -17,7 +19,7 @@ export function CategoryMenu() {
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   const items = list.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
   return (
-    <nav aria-label="Ngành nghề" className="flex h-full flex-col rounded-2xl bg-white p-2 text-slate-800 shadow-sm">
+    <Card as="nav" aria-label="Ngành nghề" className="flex h-full flex-col p-2 text-slate-800 sm:p-2">
       <ul className="min-h-0 flex-1">
         {categories.isPending
           ? Array.from({ length: PER_PAGE }, (_, i) => (
@@ -39,24 +41,10 @@ export function CategoryMenu() {
           {page + 1}/{pages}
         </span>
         <div className="flex gap-2">
-          <PageButton label="Ngành nghề trang trước" disabled={page === 0} onClick={() => setPage((p) => p - 1)} icon={<ChevronLeft className="size-4" />} />
-          <PageButton label="Ngành nghề trang sau" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} icon={<ChevronRight className="size-4" />} />
+          <PrevButton size="sm" label="Ngành nghề trang trước" disabled={page === 0} onClick={() => setPage((p) => p - 1)} />
+          <NextButton size="sm" label="Ngành nghề trang sau" disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} />
         </div>
       </div>
-    </nav>
-  );
-}
-
-export function PageButton({ label, disabled, onClick, icon }: { label: string; disabled?: boolean; onClick: () => void; icon: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-brand-200 text-brand-700 hover:bg-brand-50 disabled:border-slate-200 disabled:text-slate-300 disabled:hover:bg-transparent"
-    >
-      {icon}
-    </button>
+    </Card>
   );
 }

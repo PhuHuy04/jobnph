@@ -8,6 +8,7 @@ import { Stars } from '@/components/shared/stars';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card } from '@/components/ui/card';
+import { SectionTitle } from '@/components/ui/section';
 import { Select } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -45,7 +46,7 @@ export function CompanyReviews({ company }: Props) {
   return (
     <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-900">Đánh giá về {company.name}</h2>
+        <SectionTitle className="mb-0">Đánh giá về {company.name}</SectionTitle>
         {action}
       </div>
       {mine.data?.isHidden && (

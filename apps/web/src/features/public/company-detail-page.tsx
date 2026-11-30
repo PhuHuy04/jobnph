@@ -11,6 +11,8 @@ import { FollowButton } from '@/components/shared/follow-button';
 import { Stars } from '@/components/shared/stars';
 import { JobCard } from '@/components/shared/job-card';
 import { Card } from '@/components/ui/card';
+import { SectionTitle } from '@/components/ui/section';
+import { formatNumber } from '@/lib/format';
 import { Pagination } from '@/components/ui/pagination';
 import { RichText } from '@/components/ui/rich-text';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -50,7 +52,7 @@ export function CompanyDetailPage() {
               {c.ratingCount > 0 && (
                 <span className="flex items-center gap-1"><Stars value={c.ratingAvg} /> {c.ratingAvg.toFixed(1)} ({c.ratingCount} đánh giá)</span>
               )}
-              <span>{c.followerCount.toLocaleString('vi-VN')} người theo dõi</span>
+              <span>{formatNumber(c.followerCount)} người theo dõi</span>
               {c.size && <span className="flex items-center gap-1"><Users className="size-4" />{labels.companySize[c.size]}</span>}
               {c.website && (
                 <a href={c.website} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-1 text-brand-700 hover:underline">
@@ -66,11 +68,11 @@ export function CompanyDetailPage() {
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <Card>
-            <h2 className="mb-2 text-lg font-semibold text-slate-900">Giới thiệu công ty</h2>
+            <SectionTitle>Giới thiệu công ty</SectionTitle>
             {c.description ? <RichText html={c.description} /> : <p className="text-sm text-slate-500">Chưa có mô tả.</p>}
           </Card>
           <section>
-            <h2 className="mb-3 text-lg font-semibold text-slate-900">Tuyển dụng ({c.openJobCount})</h2>
+            <SectionTitle>Tuyển dụng ({formatNumber(c.openJobCount)})</SectionTitle>
             {jobs.isPending ? (
               <LoadingState rows={3} />
             ) : jobs.isError ? (
@@ -88,7 +90,7 @@ export function CompanyDetailPage() {
         </div>
         <aside>
           <Card>
-            <h2 className="mb-3 font-semibold text-slate-900">Địa chỉ</h2>
+            <SectionTitle>Địa chỉ</SectionTitle>
             <ul className="space-y-3 text-sm text-slate-700">
               {c.addresses.map((a) => (
                 <li key={a.id} className="flex gap-2">

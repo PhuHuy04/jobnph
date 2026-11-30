@@ -7,10 +7,13 @@ import { getJob } from '@/api/endpoints/jobs';
 import { qk } from '@/api/query-keys';
 import type { JobCard } from '@/api/schemas/jobs';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { Badge } from '@/components/ui/badge';
 import { RichText } from '@/components/ui/rich-text';
+import { SectionTitle } from '@/components/ui/section';
 import { Skeleton } from '@/components/ui/skeleton';
-import { dueLabel, formatSalary } from '@/lib/format';
+import { dueLabel, formatSalary, shortProvince } from '@/lib/format';
 import { CompanyLogo } from './company-logo';
+import { JobBadgeTag } from './job-badge';
 
 /**
  * Di chuột lên tiêu đề tin (giữ ~0,4 giây) → hiện thẻ xem nhanh: lương, địa điểm, kinh nghiệm, hạn nộp,
@@ -28,7 +31,7 @@ export function JobHoverPreview({ job, children }: { job: JobCard; children: Rea
           align="start"
           sideOffset={12}
           collisionPadding={16}
-          className="z-40 w-[26rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white shadow-xl pop-in"
+          className="z-40 w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white shadow-xl pop-in"
           aria-label={`Xem nhanh: ${job.title}`}
         >
           {open && <PreviewBody job={job} />}
@@ -46,18 +49,32 @@ function PreviewBody({ job }: { job: JobCard }) {
       <div className="flex gap-3 p-4 pb-3">
         <CompanyLogo name={job.company.name} url={job.company.logoUrl} className="size-16" />
         <div className="min-w-0">
-          <p className="line-clamp-2 font-semibold text-slate-900">{job.title}</p>
+          <p className="line-clamp-2 font-semibold text-slate-900">
+            <JobBadgeTag job={job} className="mr-1.5 align-[2px]" />
+            {job.title}
+          </p>
           <p className="mt-0.5 truncate text-sm text-slate-500">{job.company.name}</p>
           <p className="mt-1 font-semibold text-accent-600">{formatSalary(job)}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2 px-4 text-xs text-slate-600">
-        <Chip icon={<MapPin />}>{job.provinces.slice(0, 2).join(', ') || '—'}</Chip>
-        <Chip icon={<Briefcase />}>{job.experienceMin ? `${job.experienceMin} năm kinh nghiệm` : 'Không yêu cầu kinh nghiệm'}</Chip>
-        {job.dueDate && <Chip icon={<Clock />}>{dueLabel(job.dueDate)}</Chip>}
+        <Badge>
+          <MapPin className="mr-1 size-3" aria-hidden="true" />
+          {job.provinces.slice(0, 2).map(shortProvince).join(', ') || '—'}
+        </Badge>
+        <Badge>
+          <Briefcase className="mr-1 size-3" aria-hidden="true" />
+          {job.experienceMin ? `${job.experienceMin} năm kinh nghiệm` : 'Không yêu cầu kinh nghiệm'}
+        </Badge>
+        {job.dueDate && (
+          <Badge tone="brand">
+            <Clock className="mr-1 size-3" aria-hidden="true" />
+            {dueLabel(job.dueDate)}
+          </Badge>
+        )}
       </div>
       <div className="mt-3 min-h-0 flex-1 overflow-y-auto border-t border-slate-100 px-4 py-3 text-sm">
-        <h3 className="mb-1 border-l-4 border-accent-500 pl-2 font-semibold text-slate-900">Mô tả công việc</h3>
+        <SectionTitle as="h3" size="sm">Mô tả công việc</SectionTitle>
         {detail.isPending ? (
           <div className="space-y-2 pt-1">
             <Skeleton className="h-3 w-full" />
@@ -71,7 +88,7 @@ function PreviewBody({ job }: { job: JobCard }) {
             <RichText html={detail.data.description} className="text-sm" />
             {detail.data.requirement && (
               <>
-                <h3 className="mt-3 mb-1 border-l-4 border-accent-500 pl-2 font-semibold text-slate-900">Yêu cầu ứng viên</h3>
+                <SectionTitle as="h3" size="sm" className="mt-3">Yêu cầu ứng viên</SectionTitle>
                 <RichText html={detail.data.requirement} className="text-sm" />
               </>
             )}
@@ -87,14 +104,5 @@ function PreviewBody({ job }: { job: JobCard }) {
         </Link>
       </div>
     </div>
-  );
-}
-
-function Chip({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 [&>svg]:size-3.5 [&>svg]:text-slate-400">
-      {icon}
-      {children}
-    </span>
   );
 }

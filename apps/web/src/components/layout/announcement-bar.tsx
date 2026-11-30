@@ -1,20 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Megaphone } from 'lucide-react';
+import { Megaphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { getCompanies } from '@/api/endpoints/companies';
 import { searchJobs } from '@/api/endpoints/jobs';
 import { qk } from '@/api/query-keys';
-import { cn } from '@/lib/cn';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { NextButton, PrevButton } from '@/components/ui/icon-button';
+import { formatNumber } from '@/lib/format';
 import { ANNOUNCEMENTS, type Announcement } from './announcements';
 
-const TONE: Record<Announcement['tone'], string> = {
-  accent: 'bg-accent-500 text-white',
-  green: 'bg-emerald-500 text-white',
-  sky: 'bg-sky-500 text-white',
-  violet: 'bg-violet-500 text-white',
-  amber: 'bg-amber-400 text-amber-950',
-};
+const TONE: Record<Announcement['tone'], BadgeTone> = { accent: 'accent', green: 'green', sky: 'sky', violet: 'purple', amber: 'yellow' };
 export const ROTATE_MS = 5000;
 const COUNT_PARAMS = { page: 1, limit: 1 };
 
@@ -37,7 +33,7 @@ export function AnnouncementBar({ items = ANNOUNCEMENTS }: { items?: Announcemen
 
   if (!items.length) return null;
   const a = items[i % items.length]!;
-  const fmt = (n: number | undefined) => (n === undefined ? 'Hàng nghìn' : n.toLocaleString('vi-VN'));
+  const fmt = (n: number | undefined) => (n === undefined ? 'Hàng nghìn' : formatNumber(n));
   const text = a.text.replace('{jobs}', fmt(jobs.data?.meta.total)).replace('{companies}', fmt(companies.data?.meta.total));
   const go = (d: number) => setI((x) => (x + d + items.length) % items.length);
 
@@ -55,7 +51,9 @@ export function AnnouncementBar({ items = ANNOUNCEMENTS }: { items?: Announcemen
         <Megaphone className="hidden size-4 shrink-0 text-accent-400 sm:block" aria-hidden="true" />
         <div className="relative min-w-0 flex-1 overflow-hidden" aria-live="polite">
           <p key={i} className="ticker-in flex items-center gap-2 whitespace-nowrap">
-            <span className={cn('shrink-0 rounded px-1.5 py-px text-[11px] font-bold uppercase', TONE[a.tone])}>{a.tag}</span>
+            <Badge variant="solid" tone={TONE[a.tone]} className="shrink-0">
+              {a.tag}
+            </Badge>
             {a.to ? (
               // Trên điện thoại cả dòng là một liên kết (không đủ chỗ cho nút riêng)
               <Link to={a.to} className="truncate text-brand-50 hover:text-white">
@@ -75,12 +73,8 @@ export function AnnouncementBar({ items = ANNOUNCEMENTS }: { items?: Announcemen
           {(i % items.length) + 1}/{items.length}
         </span>
         <div className="hidden shrink-0 items-center sm:flex">
-          <button type="button" className="flex size-8 items-center justify-center rounded-md text-brand-200 hover:bg-white/10 hover:text-white" aria-label="Thông báo trước" onClick={() => go(-1)}>
-            <ChevronLeft className="size-4" />
-          </button>
-          <button type="button" className="flex size-8 items-center justify-center rounded-md text-brand-200 hover:bg-white/10 hover:text-white" aria-label="Thông báo sau" onClick={() => go(1)}>
-            <ChevronRight className="size-4" />
-          </button>
+          <PrevButton variant="onDark" size="sm" label="Thông báo trước" onClick={() => go(-1)} />
+          <NextButton variant="onDark" size="sm" label="Thông báo sau" onClick={() => go(1)} />
         </div>
       </div>
     </div>

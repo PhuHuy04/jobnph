@@ -1,7 +1,7 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DayPoint } from '@/api/schemas/stats';
 import { formatDayLabel, sumCounts } from '@/lib/stats';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
 
 const BRAND = '#2547d0'; // brand-600 — đã kiểm bằng validator dataviz (tương phản ≥ 3:1 trên nền trắng)
 
@@ -29,7 +29,7 @@ export function DailyLineChart({ title, points, unit, emptyText }: Props) {
             <Tooltip
               cursor={{ stroke: '#94a3b8', strokeDasharray: '3 3' }}
               labelFormatter={(d) => formatDate(String(d))}
-              formatter={(v) => [`${Number(v).toLocaleString('vi-VN')} ${unit}`, '']}
+              formatter={(v) => [`${formatNumber(Number(v))} ${unit}`, '']}
               separator=""
             />
             <Line type="monotone" dataKey="count" stroke={BRAND} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} />

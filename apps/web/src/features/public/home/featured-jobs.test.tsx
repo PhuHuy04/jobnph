@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { renderWithProviders } from '../../../../test/render';
 import { FeaturedJobs } from './featured-jobs';
 
 describe('Việc làm nổi bật (trang chủ)', () => {
-  it('lọc nhanh theo tỉnh / mức lương gửi đúng tham số; phân trang "1 / 3 trang"', async () => {
+  it('lọc nhanh theo tỉnh / mức lương gửi đúng tham số; dùng phân trang chung (số trang)', async () => {
     const urls: URLSearchParams[] = [];
     server.use(
       ...catalogHandlers,
@@ -22,7 +22,9 @@ describe('Việc làm nổi bật (trang chủ)', () => {
     const list = await screen.findByRole('list', { name: 'Danh sách việc làm nổi bật' });
     expect(list).toHaveTextContent('Kế toán tổng hợp');
     expect(list).toHaveTextContent('Hot'); // nhiều lượt xem
-    expect(screen.getByLabelText('Phân trang việc làm nổi bật')).toHaveTextContent('1 / 3 trang');
+    const pager = screen.getByRole('navigation', { name: 'Phân trang việc làm nổi bật' });
+    expect(within(pager).getByRole('button', { name: '1' })).toHaveAttribute('aria-current', 'page');
+    expect(within(pager).getByRole('button', { name: '3' })).toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Hà Nội' }));
     await vi.waitFor(() => expect(urls.at(-1)!.get('provinceId')).toBe('1'));
@@ -31,9 +33,9 @@ describe('Việc làm nổi bật (trang chủ)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Từ 20 triệu' }));
     await vi.waitFor(() => expect(urls.at(-1)!.get('salaryMin')).toBe('20000000'));
     expect(urls.at(-1)!.get('provinceId')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute('href', '/viec-lam?salaryMin=20000000');
+    expect(screen.getByRole('link', { name: /Xem tất cả/ })).toHaveAttribute('href', '/viec-lam?salaryMin=20000000');
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'Trang sau' })[0]!);
+    await userEvent.click(within(pager).getByRole('button', { name: 'Trang sau' }));
     await vi.waitFor(() => expect(urls.at(-1)!.get('page')).toBe('2'));
   });
 });

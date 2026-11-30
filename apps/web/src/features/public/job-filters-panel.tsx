@@ -32,9 +32,9 @@ export function JobFiltersPanel({ filters, onChange, onReset }: Props) {
       <div className={cn('space-y-4 rounded-xl border border-slate-200 bg-white p-4', open ? 'mt-3 block' : 'hidden lg:block')}>
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-slate-900">Lọc nâng cao</h2>
-          <button type="button" onClick={onReset} className="flex items-center gap-1 text-sm text-slate-500 hover:text-red-600">
+          <Button size="sm" variant="ghost" onClick={onReset} className="text-slate-500 hover:text-red-600">
             <X className="size-3.5" /> Xóa lọc
-          </button>
+          </Button>
         </div>
         <Field label="Địa điểm">
           <div>

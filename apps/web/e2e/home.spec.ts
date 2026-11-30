@@ -14,7 +14,7 @@ test('Trang chủ: thông báo chạy, lọc việc nổi bật, di chuột xem 
   await expect(list.getByRole('article')).toHaveCount(12);
   await page.getByRole('button', { name: 'Đà Nẵng', exact: true }).click();
   await expect(list.getByText('Đà Nẵng').first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Xem tất cả' }).first()).toHaveAttribute('href', '/viec-lam?provinceId=48');
+  await expect(page.getByRole('link', { name: /Xem tất cả/ }).first()).toHaveAttribute('href', '/viec-lam?provinceId=48');
 
   // Di chuột lên tiêu đề → thẻ xem nhanh
   const first = list.getByRole('article').first();

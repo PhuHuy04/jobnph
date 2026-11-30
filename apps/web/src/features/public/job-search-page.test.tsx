@@ -28,7 +28,7 @@ describe('Trang tìm việc', () => {
     expect(lastQuery.get('q')).toBe('ke toan');
     expect(lastQuery.get('limit')).toBe('20');
     expect(within(card).getByText('15 - 19 triệu')).toBeInTheDocument();
-    expect(within(card).getByText('Thành phố Hà Nội')).toBeInTheDocument();
+    expect(within(card).getByText('Hà Nội')).toBeInTheDocument();
     expect(screen.getByText(/45/)).toBeInTheDocument();
   });
 

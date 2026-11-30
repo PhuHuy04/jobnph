@@ -13,7 +13,7 @@ import { PageTitle } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
 import { labels, options } from '@/lib/labels';
 import { ReasonDialog } from './reason-dialog';
 
@@ -56,7 +56,7 @@ export function AdminUsersPage() {
         <EmptyState title="Không tìm thấy người dùng" />
       ) : (
         <>
-          <p className="mb-2 text-sm text-slate-500">{query.data.meta.total.toLocaleString('vi-VN')} người dùng</p>
+          <p className="mb-2 text-sm text-slate-500">{formatNumber(query.data.meta.total)} người dùng</p>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="table-stack w-full min-w-[760px] text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">

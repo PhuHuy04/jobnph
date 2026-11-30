@@ -1,19 +1,21 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Filter } from 'lucide-react';
+import { ArrowRight, Filter } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { JobSearchParams } from '@/api/endpoints/types';
 import { searchJobs } from '@/api/endpoints/jobs';
 import { qk } from '@/api/query-keys';
 import { JobTile } from '@/components/shared/job-tile';
+import { Card } from '@/components/ui/card';
+import { ChipGroup } from '@/components/ui/chip-group';
 import { Select } from '@/components/ui/input';
+import { Pagination } from '@/components/ui/pagination';
+import { SectionHeader } from '@/components/ui/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { useCategories, useProvinces } from '@/hooks/use-catalog';
-import { useScrollHints } from '@/hooks/use-scroll-hints';
 import { cn } from '@/lib/cn';
 import { shortProvince } from '@/lib/format';
-import { PageButton } from './category-menu';
 
 export const FEATURED_PAGE_SIZE = 12;
 /** Tỉnh có nhiều việc làm nhất — hiện thành nút lọc nhanh. */
@@ -45,7 +47,6 @@ export function FeaturedJobs() {
   const [mode, setMode] = useState<Mode>('location');
   const [chipKey, setChipKey] = useState('all');
   const [page, setPage] = useState(1);
-  const chipsRef = useScrollHints<HTMLDivElement>(`${mode}-${chipKey}`);
 
   const chips: Chip[] =
     mode === 'salary'
@@ -69,23 +70,18 @@ export function FeaturedJobs() {
   const seeAll = `/viec-lam?${new URLSearchParams(Object.entries(chip.params).map(([k, v]) => [k, String(v)])).toString()}`;
 
   return (
-    <section aria-labelledby="featured-title" className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="featured-title" className="text-xl font-bold text-brand-800 sm:text-2xl">
-          Việc làm nổi bật
-        </h2>
-        <div className="flex items-center gap-3">
-          <Link to={seeAll} className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline">
-            Xem tất cả
+    <Card as="section" aria-labelledby="featured-title" className="sm:p-6">
+      <SectionHeader
+        id="featured-title"
+        title="Việc làm nổi bật"
+        action={
+          <Link to={seeAll} className="flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
+            Xem tất cả <ArrowRight className="size-4" />
           </Link>
-          <div className="hidden gap-2 sm:flex">
-            <PageButton label="Xem trang trước" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} icon={<ChevronLeft className="size-4" />} />
-            <PageButton label="Xem trang sau" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} icon={<ChevronRight className="size-4" />} />
-          </div>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <label className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white pl-3 text-sm text-slate-600 md:w-60">
           <Filter className="size-4 text-slate-400" aria-hidden="true" />
           <span className="shrink-0">Lọc theo:</span>
@@ -102,22 +98,7 @@ export function FeaturedJobs() {
             ))}
           </Select>
         </label>
-        <div ref={chipsRef} role="group" aria-label="Giá trị lọc" className="scroll-hints -mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:px-0">
-          {chips.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              aria-pressed={c.key === chip.key}
-              onClick={() => pick(c.key)}
-              className={cn(
-                'shrink-0 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors',
-                c.key === chip.key ? 'bg-brand-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
-              )}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
+        <ChipGroup label="Giá trị lọc" chips={chips} value={chip.key} onChange={pick} className="-mx-4 flex-1 px-4 md:mx-0 md:px-0" />
       </div>
 
       <div className="mt-4">
@@ -142,15 +123,7 @@ export function FeaturedJobs() {
         )}
       </div>
 
-      {totalPages > 1 && (
-        <div className="mt-5 flex items-center justify-center gap-4 text-sm text-slate-500" aria-label="Phân trang việc làm nổi bật">
-          <PageButton label="Trang trước" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} icon={<ChevronLeft className="size-4" />} />
-          <span className="tabular-nums">
-            <strong className="text-brand-700">{page}</strong> / {totalPages.toLocaleString('vi-VN')} trang
-          </span>
-          <PageButton label="Trang sau" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} icon={<ChevronRight className="size-4" />} />
-        </div>
-      )}
-    </section>
+      <Pagination className="mt-5" label="Phân trang việc làm nổi bật" page={page} totalPages={totalPages} onChange={setPage} />
+    </Card>
   );
 }

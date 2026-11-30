@@ -10,6 +10,7 @@ import { StatCard } from '@/components/shared/stat-card';
 import { PageTitle } from '@/components/ui/card';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { useStatsDays } from '@/hooks/use-stats-days';
+import { formatNumber } from '@/lib/format';
 
 /** /admin — tổng quan hệ thống. Ba chuỗi theo ngày vẽ thành 3 biểu đồ nhỏ riêng (khác thang đo → không gộp 1 trục). */
 export function AdminDashboardPage() {
@@ -29,8 +30,8 @@ export function AdminDashboardPage() {
           <Link to="/admin/tin-tuyen-dung" className="font-semibold underline">{s.pending.jobs} tin</Link>
         </section>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <StatCard label="Người dùng" value={s.totals.users} hint={`${s.totals.candidates.toLocaleString('vi-VN')} ứng viên · ${s.totals.employers.toLocaleString('vi-VN')} NTD`} icon={<Users className="size-4" />} />
-          <StatCard label="Công ty" value={s.totals.companies} hint={`${s.totals.verifiedCompanies.toLocaleString('vi-VN')} đã xác minh`} icon={<Building2 className="size-4" />} />
+          <StatCard label="Người dùng" value={s.totals.users} hint={`${formatNumber(s.totals.candidates)} ứng viên · ${formatNumber(s.totals.employers)} NTD`} icon={<Users className="size-4" />} />
+          <StatCard label="Công ty" value={s.totals.companies} hint={`${formatNumber(s.totals.verifiedCompanies)} đã xác minh`} icon={<Building2 className="size-4" />} />
           <StatCard label="Tin đang mở" value={s.totals.publishedJobs} icon={<Briefcase className="size-4" />} />
           <StatCard label="Hồ sơ ứng tuyển" value={s.totals.applications} icon={<FileText className="size-4" />} />
         </div>

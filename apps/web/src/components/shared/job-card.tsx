@@ -2,8 +2,9 @@ import { Clock, MapPin } from 'lucide-react';
 import { Link } from 'react-router';
 import type { JobCard as JobCardData } from '@/api/schemas/jobs';
 import { Badge } from '@/components/ui/badge';
-import { dueLabel, formatSalary } from '@/lib/format';
+import { dueLabel, formatSalary, shortProvince } from '@/lib/format';
 import { CompanyLogo } from './company-logo';
+import { JobBadgeTag } from './job-badge';
 import { JobHoverPreview } from './job-hover-preview';
 import { SaveJobButton } from './save-job-button';
 
@@ -18,13 +19,17 @@ export function JobCard({ job }: { job: JobCardData }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="min-w-0">
-            <h3 id={titleId} className="font-semibold text-slate-900">
-              <JobHoverPreview job={job}>
-                <Link to={`/viec-lam/${job.slug}`} className="line-clamp-2 hover:text-brand-700">
-                  {job.title}
-                </Link>
-              </JobHoverPreview>
-            </h3>
+            {/* Nhãn đứng cùng dòng nhưng nằm ngoài <h3>: tên tiêu đề chỉ là tên tin */}
+            <div className="line-clamp-2 font-semibold text-slate-900">
+              <JobBadgeTag job={job} className="mr-1.5 align-[2px]" />
+              <h3 className="inline">
+                <JobHoverPreview job={job}>
+                  <Link id={titleId} to={`/viec-lam/${job.slug}`} className="hover:text-brand-700">
+                    {job.title}
+                  </Link>
+                </JobHoverPreview>
+              </h3>
+            </div>
             <Link to={`/cong-ty/${job.company.slug}`} className="mt-0.5 block truncate text-sm text-slate-600 hover:underline">
               {job.company.name}
             </Link>
@@ -35,7 +40,7 @@ export function JobCard({ job }: { job: JobCardData }) {
           {job.provinces.slice(0, 2).map((p) => (
             <Badge key={p}>
               <MapPin className="mr-1 size-3" aria-hidden="true" />
-              {p}
+              {shortProvince(p)}
             </Badge>
           ))}
           {job.provinces.length > 2 && <Badge>+{job.provinces.length - 2}</Badge>}

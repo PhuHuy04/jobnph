@@ -11,6 +11,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { parseJobFilters, toApiParams, toSearchParams, type JobFilters } from '@/lib/job-filters';
 import { JobFiltersPanel } from './job-filters-panel';
+import { formatNumber } from '@/lib/format';
 
 export function JobSearchPage() {
   const [sp, setSp] = useSearchParams();
@@ -60,7 +61,7 @@ export function JobSearchPage() {
             <p className="text-sm text-slate-600">
               {query.data ? (
                 <>
-                  Tìm thấy <strong className="text-slate-900">{query.data.meta.total.toLocaleString('vi-VN')}</strong> việc làm
+                  Tìm thấy <strong className="text-slate-900">{formatNumber(query.data.meta.total)}</strong> việc làm
                   {filters.q && <> cho “{filters.q}”</>}
                 </>
               ) : (
