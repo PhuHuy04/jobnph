@@ -108,6 +108,36 @@ Rollback **không build lại**: dùng đúng image đã build và đã chạy t
 
 Rollback **không hoàn tác migration** (xem quy tắc migration trong CONTRIBUTING.md). Sau khi rollback, sửa lỗi bằng một PR mới như bình thường.
 
+### Staging: thử bản mới trước khi lên production
+
+`https://staging.jobnph.click` là một bản JobNPH **riêng** chạy trên cùng máy chủ. Nó có CSDL, file upload, `.env` và bí mật riêng (thư mục `/opt/jobnph-staging`, compose project `jobnph-staging`), chỉ chứa dữ liệu demo.
+
+| | Production | Staging |
+|---|---|---|
+| Khi nào deploy | Sau khi staging đạt + bạn duyệt | Tự động ngay sau khi merge |
+| Xem trang | Ai cũng xem được | Cần tên + mật khẩu (basic auth). API và Socket.IO không cần, vì đã có đăng nhập JWT riêng |
+| Công cụ tìm kiếm | Được index | `X-Robots-Tag: noindex`, không có `www.` |
+| Email | Gửi thật | **Không gửi** (`MAIL_DISABLED`), chỉ ghi log |
+| Sao lưu, giám sát | Có | Không (dựng lại được bất cứ lúc nào) |
+| RAM tối đa | Postgres 1 GB, API 768 MB, web 256 MB | 512 MB, 512 MB, 128 MB |
+
+**Bật staging (một lần):**
+1. DNS: bản ghi `A` tên `staging` trỏ về IP máy chủ, rồi kiểm tra bằng `nslookup staging.jobnph.click`.
+2. GitHub → Settings → Secrets and variables → Actions:
+   - tab **Secrets**: thêm `STAGING_BASIC_AUTH_PASSWORD`, là mật khẩu xem trang staging (tự đặt, lưu vào trình quản lý mật khẩu);
+   - tab **Variables**: thêm `STAGING_ENABLED` = `true`. Tùy chọn: thêm `STAGING_BASIC_AUTH_USER`; không thêm thì tên đăng nhập là `jobnph`.
+3. Lần merge tiếp theo, workflow Deploy sẽ deploy staging trước. Hoặc chạy ngay: Actions → Deploy → lần chạy gần nhất của `main` → Re-run all jobs.
+
+**Tắt staging:** đặt biến `STAGING_ENABLED` = `false`. Production vẫn deploy bình thường, không cần qua staging. Muốn gỡ hẳn cụm staging trên máy chủ:
+
+```bash
+sudo docker compose -p jobnph-staging -f /opt/jobnph-staging/infra/docker-compose.prod.yml \
+  -f /opt/jobnph-staging/infra/docker-compose.staging.yml --env-file /opt/jobnph-staging/.env down -v
+sudo /opt/nph-server/scripts/site.sh remove jobnph-staging
+```
+
+**Xem staging trên máy chủ:** `sudo APP_DIR=/opt/jobnph-staging /opt/jobnph/infra/scripts/ops.sh status` (các lệnh `logs`, `errors` dùng tương tự). Rollback staging: Actions → Rollback, chọn `environment = staging`.
+
 ## 4. Sao lưu và khôi phục
 
 ### Có gì, ở đâu

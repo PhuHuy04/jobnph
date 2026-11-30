@@ -144,6 +144,7 @@ Bảng chính: `users`, `refresh_tokens`, `email_tokens`, `provinces`, `wards`, 
 3. **CD (`deploy.yml`):**
    - test → build và đẩy image lên GHCR;
    - **chạy thử cả cụm production trên runner** (deploy 2 lần liên tiếp phải giữ nguyên dữ liệu, kiểm tra WebSocket, HTTPS, không lộ bí mật trong log);
+   - deploy lên **staging** (`staging.jobnph.click`: cụm riêng trên cùng máy, cần mật khẩu xem trang, noindex, không gửi email) rồi kiểm tra web thật ở đó; staging đạt mới tới production;
    - SSH vào máy chủ chạy `infra/scripts/deploy.sh` (thay container **không gián đoạn**: container mới song song, khỏe rồi mới tắt container cũ);
    - kiểm tra web thật bằng curl và Playwright (đúng phiên bản vừa deploy);
    - **rollback** về bất kỳ commit nào đã build bằng workflow `Rollback` (dùng lại image trên GHCR, không build lại).

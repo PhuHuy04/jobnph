@@ -6,7 +6,7 @@ Mọi thay đổi đều đi qua Pull Request, CI và người duyệt. Không a
 ## Tổng quan
 
 ```
-nhánh mới → commit → Pull Request → CI xanh → duyệt & merge → duyệt deploy → production
+nhánh mới → commit → Pull Request → CI xanh → duyệt & merge → staging (tự động) → duyệt deploy → production
 ```
 
 | Bước | Ai làm | Ghi chú |
@@ -93,7 +93,9 @@ quét mã nguồn và báo lỗi nếu vi phạm các mục có đánh dấu ✓
 ## 5. Triển khai
 
 - Merge vào `main` → workflow **Deploy** chạy lại toàn bộ test, build image ARM64, chạy thử cả cụm,
-  rồi **chờ duyệt** ở môi trường `production` trước khi deploy lên VM qua SSH.
+  rồi **tự deploy lên staging** (`staging.jobnph.click`, cần mật khẩu xem trang) và kiểm tra web thật ở đó.
+  Staging đạt mới tới bước **chờ duyệt** ở môi trường `production`. Staging lỗi → production không bị đụng tới.
+  Trước khi bấm duyệt production, có thể mở staging để tự xem bản mới.
 - Sau deploy, workflow tự kiểm tra web thật (curl + Playwright) và ghi kết quả lên commit.
 - PR chỉ sửa tài liệu (`docs/**`, `*.md`) không kích hoạt deploy.
 - Deploy **không gián đoạn**: container mới chạy song song, khỏe rồi mới tắt container cũ; bản mới không
