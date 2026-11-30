@@ -57,6 +57,10 @@ services:
     restart: unless-stopped
     environment:
       API_UPSTREAM: jobnph-api:3000
+      # Nginx ghi 3 giá trị này vào /runtime-config.js cho React (theo dõi lỗi trên trình duyệt).
+      SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      APP_VERSION: ${APP_VERSION:-}
     # Không có "ports": Caddy của cổng vào gọi vào qua mạng edge (reverse_proxy jobnph-web:80).
     networks:
       default:

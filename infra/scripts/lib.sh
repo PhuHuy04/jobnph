@@ -9,6 +9,11 @@ COMPOSE_FILE="$APP_DIR/infra/docker-compose.prod.yml"
 EDGE_HOME=${EDGE_HOME:-/opt/nph-server}
 # shellcheck disable=SC2034  # dùng trong deploy.sh
 EDGE_SITE="$EDGE_HOME/scripts/site.sh"
+# Khóa deploy: deploy.sh giữ trong lúc chạy; monitor.sh thấy đang deploy thì bỏ qua lượt kiểm tra.
+# shellcheck disable=SC2034  # dùng trong deploy.sh, monitor.sh
+DEPLOY_LOCK="$APP_DIR/.deploy.lock"
+# Các khóa trong .env có giá trị bí mật — luôn bị che khi in log ra ngoài.
+SECRET_KEYS='POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS SENTRY_DSN SENTRY_DSN_WEB'
 
 log() { printf '[jobnph %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 die() { log "LỖI: $*" >&2; exit 1; }
@@ -70,11 +75,38 @@ set_env() {
 # Che mọi giá trị bí mật trong .env khi in log ra ngoài (phòng hờ log của app có chứa chúng).
 redact() {
   local key val expr=()
-  for key in POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS; do
+  for key in $SECRET_KEYS; do
     val=$(get_env "$key")
     if [ -n "$val" ]; then
       expr+=(-e "s|$(printf '%s' "$val" | sed 's/[][\.*^$|/]/\\&/g')|***|g")
     fi
   done
   if [ ${#expr[@]} -gt 0 ]; then sed "${expr[@]}"; else cat; fi
+}
+
+# Gửi email cảnh báo qua SMTP trong .env (Gmail App Password đã dùng cho mail của web).
+# Người nhận: ALERT_EMAIL, không có thì SMTP_USER. ALERT_DRY_RUN=1 → chỉ ghi ra file (dùng khi test).
+# Mật khẩu SMTP đi qua file netrc tạm (quyền 600), không nằm trên dòng lệnh (không lộ qua ps).
+send_alert() {
+  local subject=$1 body=$2 host port user pass to url netrc mail rc=0
+  host=$(get_env SMTP_HOST); port=$(get_env SMTP_PORT); user=$(get_env SMTP_USER); pass=$(get_env SMTP_PASS)
+  to=$(get_env ALERT_EMAIL); to=${to:-$user}
+  mail=$(printf 'From: JobNPH Monitor <%s>\r\nTo: %s\r\nSubject: =?UTF-8?B?%s?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n%s\r\n' \
+    "${user:-monitor@localhost}" "${to:-?}" "$(printf '%s' "$subject" | base64 -w0)" "$body")
+  if [ "${ALERT_DRY_RUN:-0}" = "1" ]; then
+    printf '%s\n' "$mail" > "${ALERT_DRY_RUN_FILE:-$APP_DIR/last-alert.txt}"
+    return 0
+  fi
+  if [ -z "$to" ] || [ -z "$host" ] || [ -z "$pass" ]; then
+    log "Chưa cấu hình SMTP/ALERT_EMAIL — không gửi được cảnh báo: $subject"
+    return 1
+  fi
+  if [ "${port:-465}" = "465" ]; then url="smtps://$host:465"; else url="smtp://$host:${port:-587}"; fi
+  netrc=$(mktemp); chmod 600 "$netrc"
+  printf 'machine %s login %s password %s\n' "$host" "$user" "$pass" > "$netrc"
+  printf '%s' "$mail" | curl -sS --max-time 30 --ssl-reqd --url "$url" --netrc-file "$netrc" \
+    --mail-from "$user" --mail-rcpt "$to" -T - || rc=$?
+  rm -f "$netrc"
+  [ "$rc" = 0 ] || log "Gửi email cảnh báo thất bại (curl $rc): $subject"
+  return "$rc"
 }
