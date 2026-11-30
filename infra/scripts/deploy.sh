@@ -12,13 +12,15 @@
 # Biến đầu vào (môi trường, hoặc dòng KEY=VALUE qua stdin khi gọi với --env-stdin):
 #   API_IMAGE, WEB_IMAGE, DOMAIN   (bắt buộc)
 #   SMTP_USER, SMTP_PASS           (Gmail gửi mail; thiếu thì web vẫn chạy nhưng không gửi được mail)
+#   SENTRY_DSN, SENTRY_DSN_WEB     (tùy chọn: theo dõi lỗi API / trình duyệt — xem docs/van-hanh.md)
+#   ALERT_EMAIL                    (tùy chọn: nơi nhận email cảnh báo của monitor.sh; mặc định SMTP_USER)
 #   GHCR_USER, GHCR_TOKEN          (đăng nhập GHCR để kéo image)
 #   APP_DIR (mặc định /opt/jobnph), EDGE_HOME (mặc định /opt/nph-server)
 #   TLS_INTERNAL=1, SKIP_SYSTEM=1, PULL_POLICY=missing (dùng khi chạy thử trên CI: chứng chỉ tự ký của Caddy)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-ALLOWED_KEYS=' API_IMAGE WEB_IMAGE DOMAIN SMTP_USER SMTP_PASS GHCR_USER GHCR_TOKEN '
+ALLOWED_KEYS=' API_IMAGE WEB_IMAGE DOMAIN SMTP_USER SMTP_PASS GHCR_USER GHCR_TOKEN SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL '
 
 if [ "${1:-}" = "--env-stdin" ]; then
   # Đọc biến từ stdin để bí mật không nằm trên dòng lệnh (ps) hay trong file trên đĩa.
@@ -127,6 +129,9 @@ ENV
   set_env DOMAIN "$DOMAIN"
   set_env API_IMAGE "$API_IMAGE"
   set_env WEB_IMAGE "$WEB_IMAGE"
+  # Phiên bản = tag của image (mã commit) → /api/v1/health, Sentry và trang web đều biết bản đang chạy.
+  set_env APP_VERSION "${API_IMAGE##*:}"
+  set_env SENTRY_ENVIRONMENT production
   # Tài khoản demo công khai (…@jobnph.local) không sửa được trang công ty, đánh giá, ảnh đại diện.
   set_env DEMO_LOCK true
   if [ -n "$SMTP_USER" ]; then
@@ -136,6 +141,11 @@ ENV
   if [ -n "$SMTP_PASS" ]; then
     set_env SMTP_PASS "$SMTP_PASS"
   fi
+  # Tùy chọn: chỉ ghi khi được truyền vào (muốn tắt thì xóa dòng tương ứng trong .env trên VM).
+  local key
+  for key in SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL; do
+    if [ -n "${!key:-}" ]; then set_env "$key" "${!key}"; fi
+  done
   if [ -z "$(get_env SMTP_PASS)" ]; then
     log "CẢNH BÁO: chưa có SMTP_PASS — web chạy nhưng không gửi được email"
   fi
@@ -180,6 +190,9 @@ main() {
   [ "${SKIP_SYSTEM:-0}" = "1" ] || install_system
   require_edge
   ensure_env
+  # Giữ khóa suốt lúc deploy: monitor.sh không báo động nhầm khi container đang được thay.
+  exec 9>"$DEPLOY_LOCK"
+  flock -n 9 || die "Đang có một lần deploy khác chạy trên máy này"
 
   if [ -n "${GHCR_TOKEN:-}" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github}" --password-stdin >/dev/null
@@ -232,17 +245,22 @@ main() {
   fi
 
   docker image prune -f >/dev/null
-  [ "${SKIP_SYSTEM:-0}" = "1" ] || install_backup_cron
-  log "Triển khai xong: https://$DOMAIN"
+  [ "${SKIP_SYSTEM:-0}" = "1" ] || install_cron
+  log "Triển khai xong: https://$DOMAIN (phiên bản $(get_env APP_VERSION))"
 }
 
-install_backup_cron() {
-  local cron=/etc/cron.d/jobnph-backup
-  # 19:30 UTC = 02:30 giờ Việt Nam
-  printf '%s\n' \
-    'SHELL=/bin/bash' \
-    "30 19 * * * root APP_DIR=$APP_DIR $APP_DIR/infra/scripts/backup.sh >> $APP_DIR/backups/backup.log 2>&1" \
-    > "$cron.tmp"
+# Lịch chạy định kỳ trên VM (giờ trong cron là UTC).
+install_cron() {
+  write_cron jobnph-backup \
+    "30 19 * * * root APP_DIR=$APP_DIR $APP_DIR/infra/scripts/backup.sh >> $APP_DIR/backups/backup.log 2>&1"   # 02:30 VN
+  mkdir -p "$APP_DIR/monitor"
+  write_cron jobnph-monitor \
+    "*/5 * * * * root APP_DIR=$APP_DIR $APP_DIR/infra/scripts/monitor.sh >> $APP_DIR/monitor/cron.log 2>&1"
+}
+
+write_cron() {
+  local cron="/etc/cron.d/$1"
+  printf '%s\n' 'SHELL=/bin/bash' "$2" > "$cron.tmp"
   chmod 644 "$cron.tmp"
   mv "$cron.tmp" "$cron"
 }

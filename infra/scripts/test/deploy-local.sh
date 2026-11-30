@@ -7,6 +7,8 @@
 #   2) health + trang React qua Caddy → Nginx          7) log không chứa bí mật
 #   3) Socket.IO qua Caddy (polling + WS)              8) http→https, www→gốc, HSTS, HTTP/2
 #   4) dữ liệu demo đã seed                            9) cô lập: không mở cổng, chỉ web ở mạng edge, IP thật
+#  10) log lỗi chỉ lưu trên VM                         11) phiên bản + cấu hình theo dõi lỗi tới được trình duyệt
+#  12) monitor.sh: phát hiện dịch vụ chết → cảnh báo; hồi phục → báo đã ổn; ops.sh chạy được
 # Dùng: API_IMAGE=... WEB_IMAGE=... infra/scripts/test/deploy-local.sh
 #       (EDGE_REPO / EDGE_REF: lấy cổng vào từ repo/nhánh khác)
 # shellcheck disable=SC2016  # các lệnh sh -c '...' cố ý để biến mở rộng bên trong
@@ -20,6 +22,8 @@ export APP_DIR API_IMAGE WEB_IMAGE EDGE_HOME
 # PULL_POLICY=missing: image vừa build chỉ có trên runner (PR không đẩy lên GHCR).
 export DOMAIN=localhost TLS_INTERNAL=1 SKIP_SYSTEM=1 PULL_POLICY=missing
 export SMTP_USER=ci@example.com SMTP_PASS='ci smtp secret value'
+# DSN giả (dự án 0): chỉ để kiểm tra giá trị đi được tới trình duyệt; API không bật Sentry trong test.
+export SENTRY_DSN_WEB=https://ci-public-key@o0.ingest.sentry.io/0
 cp -r "$REPO/infra" "$APP_DIR/"
 # shellcheck source=/dev/null
 . "$APP_DIR/infra/scripts/lib.sh"
@@ -94,7 +98,7 @@ check "ADMIN_PASSWORD.txt và .env quyền 600" test "$(stat -c %a "$APP_DIR/ADM
 
 echo "== 7. Log không lộ bí mật =="
 leak=0
-for key in POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS; do
+for key in POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS SENTRY_DSN_WEB; do
   val=$(get_env "$key")
   if [ -n "$val" ] && grep -qF "$val" "$APP_DIR/deploy1.log" "$APP_DIR/deploy2.log"; then echo "    lộ $key"; leak=1; fi
 done
@@ -128,6 +132,38 @@ dc exec -T api sh -c 'echo "MARKER-user@example.com tu log container" > /proc/1/
 debug_out=$(dump_debug 2>&1 || true)
 check "stdout không chứa log container" sh -c "! printf '%s' \"\$1\" | grep -q MARKER-user" _ "$debug_out"
 check "log đầy đủ nằm trong deploy-debug.log (quyền 600)" sh -c "grep -q MARKER-user '$APP_DIR/deploy-debug.log' && [ \"\$(stat -c %a '$APP_DIR/deploy-debug.log')\" = 600 ]"
+
+echo "== 11. Phiên bản + cấu hình lúc chạy cho trình duyệt =="
+tag=${API_IMAGE##*:}
+check "health báo đúng phiên bản ($tag)" sh -c 'curl -fsSk https://localhost/api/v1/health | grep -q "\"version\":\"$1\""' _ "$tag"
+runtime_cfg=$(curl -fsSk https://localhost/runtime-config.js)
+check "runtime-config.js có DSN theo dõi lỗi" sh -c 'printf "%s" "$1" | grep -q "ci-public-key@o0.ingest.sentry.io/0"' _ "$runtime_cfg"
+check "runtime-config.js có phiên bản + môi trường" sh -c 'printf "%s" "$1" | grep -q "\"environment\":\"production\",\"version\":\"$2\""' _ "$runtime_cfg" "$tag"
+check "runtime-config.js không bị cache" sh -c 'curl -skI https://localhost/runtime-config.js | grep -qi "cache-control: no-cache"'
+check "index.html nạp runtime-config.js" sh -c 'curl -fsSk https://localhost/ | grep -q "src=\"/runtime-config.js\""'
+
+echo "== 12. Giám sát: monitor.sh + ops.sh =="
+# Ngưỡng tài nguyên nới rộng: runner CI dùng chung, không phải VM thật.
+mon() { ALERT_DRY_RUN=1 ALERT_DRY_RUN_FILE="$APP_DIR/alert.txt" DISK_WARN=101 MEM_WARN=101 LOAD_FACTOR=1000 CONTAINER_MEM_WARN=101 \
+  "$APP_DIR/infra/scripts/monitor.sh"; }
+rm -f "$APP_DIR/alert.txt"
+if mon; then pass "monitor: cụm khỏe → exit 0"; else fail "monitor báo vấn đề khi cụm khỏe: $(cat "$APP_DIR/monitor/problems")"; fi
+check "monitor: cụm khỏe → không gửi cảnh báo" test ! -f "$APP_DIR/alert.txt"
+check "monitor ghi số liệu CPU/RAM" test "$(wc -l < "$APP_DIR/monitor/metrics.csv")" -ge 2
+dc stop web >/dev/null 2>&1
+if mon; then fail "monitor không phát hiện web đã dừng"; else pass "monitor phát hiện web dừng (exit ≠ 0)"; fi
+check "cảnh báo nêu dịch vụ web + health" sh -c 'grep -q "Dịch vụ web" "$1" && grep -q "api/v1/health" "$1"' _ "$APP_DIR/alert.txt"
+rm -f "$APP_DIR/alert.txt"
+mon >/dev/null 2>&1 || true
+check "lỗi kéo dài → không gửi lặp lại mỗi 5 phút" test ! -f "$APP_DIR/alert.txt"
+dc start web >/dev/null 2>&1
+dc up -d --wait --no-deps web >/dev/null 2>&1 || true
+if mon; then pass "monitor exit 0 sau khi hồi phục"; else fail "monitor vẫn báo vấn đề: $(cat "$APP_DIR/monitor/problems")"; fi
+check "gửi email 'đã ổn trở lại'" grep -q "đã hết vấn đề" "$APP_DIR/alert.txt"
+check "đang deploy → monitor bỏ qua lượt kiểm tra" sh -c 'flock "$1/.deploy.lock" sh -c "ALERT_DRY_RUN=1 \"$1/infra/scripts/monitor.sh\"" && tail -1 "$1/monitor/monitor.log" | grep -q "đang deploy"' _ "$APP_DIR"
+check "ops.sh status chạy được" sh -c '"$1/infra/scripts/ops.sh" status > "$1/ops-status.txt" 2>&1 && grep -q "phiên bản" "$1/ops-status.txt"' _ "$APP_DIR"
+check "ops.sh errors chạy được" sh -c '"$1/infra/scripts/ops.sh" errors 1h >/dev/null 2>&1' _ "$APP_DIR"
+check "ops.sh không in bí mật" sh -c '! grep -qF "$(grep ^POSTGRES_PASSWORD= "$1/.env" | cut -d= -f2-)" "$1/ops-status.txt"' _ "$APP_DIR"
 
 echo
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E 'jobnph-(api|web)' | sort -u || true
