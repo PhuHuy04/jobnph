@@ -7,6 +7,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Production monitoring: `monitor.sh` (cron every 5 min) checks containers, crash restarts, host CPU/RAM/disk,
+  per-container memory vs limit, backup age and certificate expiry, and emails an alert when the state changes
+  (reminder every 6 h, "recovered" mail when fixed). Metrics are kept for 14 days.
+- `ops.sh` on the VM: `status`, `logs`, `errors`, `metrics`, `test-alert` (output redacted).
+- External uptime check (GitHub Actions, every 15 min) that opens/closes an `incident` issue.
+- Optional Sentry error tracking for the API (5xx only) and the browser (lazy-loaded, no cost without a DSN),
+  with personal data scrubbed. Configured at runtime via `SENTRY_DSN` / `SENTRY_DSN_WEB`.
+- `GET /api/v1/health` reports the running `version` (commit SHA); the web app gets it via `/runtime-config.js`.
+- Operations runbook: `docs/van-hanh.md`.
 - Redesigned home page: hero search, paged category menu, auto-rotating feature banners,
   "Việc làm nổi bật" grid (3 columns, quick filters by location / salary / experience /
   category, arrow pagination) and a logo grid of top companies.
