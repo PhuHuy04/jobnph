@@ -41,6 +41,12 @@ Monorepo dùng npm workspaces:
 - Đăng nhập sai 5 lần trong 15 phút theo cặp (IP, email) → tạm khóa 15 phút.
 - Khóa tài khoản → mọi phiên đăng nhập bị thu hồi và kết nối realtime bị ngắt ngay.
 - Một nhà tuyển dụng thuộc đúng một công ty.
+- **Tự xóa tài khoản** (cần mật khẩu, admin và tài khoản demo không xóa được), chạy trong một transaction:
+  - ứng viên: hồ sơ, CV (cả nội dung CV online), ảnh, việc đã lưu, công ty theo dõi, đánh giá bị xóa; điểm công ty được tính lại;
+    hồ sơ ứng tuyển được giữ cho nhà tuyển dụng nhưng không còn CV/thư, đang xử lý → `WITHDRAWN` (có lịch sử), phỏng vấn sắp tới bị hủy;
+  - nhà tuyển dụng: rời công ty; công ty không còn ai quản lý thì tin đang tuyển/chờ duyệt bị đóng; thông tin công ty giữ lại;
+  - email đổi thành địa chỉ `.invalid` (email cũ đăng ký lại được), thu hồi mọi refresh token, file xóa sau khi commit.
+- **Tải dữ liệu của tôi:** `GET /account/export` trả JSON toàn bộ dữ liệu cá nhân (không có mật khẩu/token).
 
 ### Công ty
 - `PENDING` → `VERIFIED` | `REJECTED` (kèm lý do). Bị từ chối thì sửa và gửi lại.

@@ -35,6 +35,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Playwright suite against the local stack and fails on any CSP violation.
 - Bounded Postgres pool (`DB_POOL_MAX`, default 10) with `statement_timeout` (20 s), idle-in-transaction
   timeout (60 s) and a connection timeout for the API.
+- Account self-service ("Tài khoản & dữ liệu" for candidates and employers): download all personal data as JSON
+  (`GET /account/export`) and delete the account with password confirmation (`DELETE /account`). Deletion runs in
+  one transaction: candidate profile, CVs (including builder content), avatar, saved jobs, follows and reviews are
+  removed (company ratings recalculated); applications stay for employers without CV/cover letter and active ones
+  become WITHDRAWN with history; upcoming interviews are cancelled; employers leave their company and its open jobs
+  are closed if nobody is left; the email is freed; all sessions are revoked and files deleted after commit.
+  Admin and public demo accounts cannot delete themselves.
+- Privacy policy (`/chinh-sach-bao-mat`, per Personal Data Protection Law 91/2025/QH15) and terms of use
+  (`/dieu-khoan-su-dung`), linked from the footer and the sign-up form.
+- `LICENSE`: source available for viewing and evaluation, all other rights reserved.
 - Redesigned home page: hero search, paged category menu, auto-rotating feature banners,
   "Việc làm nổi bật" grid (3 columns, quick filters by location / salary / experience /
   category, arrow pagination) and a logo grid of top companies.
