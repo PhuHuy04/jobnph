@@ -112,6 +112,8 @@ echo "== 5. Deploy lần 2 giữ nguyên dữ liệu, không gián đoạn =="
 env_before=$(grep -vE '^(API_IMAGE|WEB_IMAGE)=' "$ENV_FILE" | md5sum)
 users_before=$(users_count)
 ids_before=$(service_ids)
+# Giả lập file JS của một bản build cũ (mã băm khác) — tab mở từ trước khi deploy sẽ xin file này.
+dc exec -T web sh -c 'echo "console.log(1)" > /usr/share/nginx/html/_archive/assets/old-build-abc123.js'
 probe_start
 if "$APP_DIR/infra/scripts/deploy.sh" > "$APP_DIR/deploy2.log" 2>&1; then pass "deploy.sh lần 2 exit 0"; else cat "$APP_DIR/deploy2.log"; fail "deploy.sh lần 2 lỗi"; fi
 probe_stop
@@ -125,6 +127,10 @@ common_ids=$(comm -12 <(printf '%s\n' $ids_before | sort) <(printf '%s\n' $(serv
 check "api + web đã sang container mới" test -n "$ids_before" -a -z "$common_ids"
 check "sau deploy chỉ còn 1 api + 1 web" test "$(dc ps -q api | wc -l)$(dc ps -q web | wc -l)" = 11
 check "deploy lần 2 dùng đường thay song song" grep -q "Thay api không gián đoạn" "$APP_DIR/deploy2.log"
+check "file JS của bản cũ vẫn tải được sau deploy (tab cũ không lỗi)" sh -c 'h=$(curl -skI https://localhost/assets/old-build-abc123.js); printf "%s" "$h" | grep -q "^HTTP/[0-9.]* 200" && printf "%s" "$h" | grep -qi "content-type: .*javascript" && printf "%s" "$h" | grep -qi "immutable"'
+check "file JS/CSS của bản đang chạy cũng nằm trong kho" sh -c 'f=$(curl -sk https://localhost/ | grep -o "/assets/index-[^\"]*\.js" | head -1); dc_web_has() { docker exec "$(docker ps -q --filter label=com.docker.compose.project=jobnph --filter label=com.docker.compose.service=web | head -1)" test -f "/usr/share/nginx/html/_archive$1"; }; dc_web_has "$f"'
+check "asset không tồn tại → 404 (không trả trang HTML)" sh -c '[ "$(curl -sk -o /dev/null -w "%{http_code}" https://localhost/assets/khong-co-file.js)" = 404 ]'
+check "không truy cập thẳng kho asset" sh -c '[ "$(curl -sk -o /dev/null -w "%{http_code}" https://localhost/_archive/assets/old-build-abc123.js)" = 404 ]'
 check ".env giữ nguyên" test "$env_before" = "$(grep -vE '^(API_IMAGE|WEB_IMAGE)=' "$ENV_FILE" | md5sum)"
 check "số user giữ nguyên ($users_before)" test "$users_before" = "$(users_count)"
 check "lần 2 không seed lại" grep -q "bỏ qua" "$APP_DIR/deploy2.log"
