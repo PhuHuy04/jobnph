@@ -1,11 +1,14 @@
 import { Controller, Get, NotFoundException, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { DataSource } from 'typeorm';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 
 @ApiTags('Health')
 @Public()
+// Docker healthcheck, monitor.sh, uptime gọi liên tục — không tính vào giới hạn request.
+@SkipThrottle()
 @Controller('health')
 export class HealthController {
   constructor(private readonly ds: DataSource) {}
