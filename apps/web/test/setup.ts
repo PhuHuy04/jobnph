@@ -14,7 +14,7 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   // store đăng nhập là biến toàn cục → trả về trạng thái ban đầu để test không ảnh hưởng nhau
-  useAuthStore.setState({ status: 'unknown', accessToken: null, user: null });
+  useAuthStore.setState({ status: 'unknown', accessToken: null, user: null, leaveTo: null });
 });
 afterAll(() => server.close());
 

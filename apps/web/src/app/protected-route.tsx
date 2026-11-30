@@ -9,10 +9,12 @@ import { useAuthStore } from '@/stores/auth-store';
  * bảo mật thật nằm ở backend (JwtAuthGuard + RolesGuard + kiểm tra sở hữu trong service).
  */
 export function ProtectedRoute({ roles }: { roles?: UserRole[] }) {
-  const { status, user } = useAuthStore();
+  const { status, user, leaveTo } = useAuthStore();
   const location = useLocation();
   if (status === 'unknown') return <FullPageSpinner />;
   if (status === 'guest' || !user) {
+    // Rời đi chủ động (xóa tài khoản): đi thẳng tới trang đã chọn, không hỏi đăng nhập lại.
+    if (leaveTo) return <Navigate to={leaveTo} replace />;
     const redirect = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/dang-nhap?redirect=${redirect}`} replace />;
   }
