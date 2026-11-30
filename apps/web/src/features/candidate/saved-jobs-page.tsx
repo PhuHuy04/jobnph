@@ -50,6 +50,7 @@ export function SavedJobsPage() {
                   size="sm"
                   variant="ghost"
                   aria-label={`Bỏ lưu ${j.title}`}
+                  loading={toggle.isPending && toggle.variables?.jobId === j.id}
                   onClick={() => toggle.mutate({ jobId: j.id, saved: true }, { onError: (e) => toast.error(getErrorMessage(e)) })}
                 >
                   <HeartOff className="size-4" /> Bỏ lưu

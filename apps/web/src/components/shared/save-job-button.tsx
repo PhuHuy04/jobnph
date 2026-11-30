@@ -22,6 +22,8 @@ export function SaveJobButton({ jobId, withLabel = false, className }: { jobId: 
       navigate(`/dang-nhap?redirect=${encodeURIComponent(location.pathname + location.search)}`);
       return;
     }
+    // Đang gửi lần trước → bỏ qua (bấm liên tục không gửi lệnh bật/tắt chồng chéo, lệch trạng thái).
+    if (toggle.isPending) return;
     toggle.mutate({ jobId, saved }, { onError: (e) => toast.error(getErrorMessage(e)) });
   };
 
@@ -29,6 +31,7 @@ export function SaveJobButton({ jobId, withLabel = false, className }: { jobId: 
     <button
       type="button"
       onClick={onClick}
+      aria-busy={toggle.isPending || undefined}
       aria-pressed={saved}
       aria-label={saved ? 'Bỏ lưu tin' : 'Lưu tin'}
       className={cn(
