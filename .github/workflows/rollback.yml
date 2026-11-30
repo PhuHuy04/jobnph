@@ -20,6 +20,12 @@ on:
         description: Lý do (ghi vào báo cáo)
         required: true
         type: string
+      environment:
+        description: Môi trường cần quay lại
+        required: true
+        type: choice
+        options: [production, staging]
+        default: production
 
 permissions:
   contents: read
@@ -78,6 +84,7 @@ jobs:
     uses: ./.github/workflows/deploy-vm.yml
     with:
       sha: ${{ needs.resolve.outputs.sha }}
+      environment: ${{ inputs.environment }}
     secrets: inherit
 
   report:
@@ -91,7 +98,7 @@ jobs:
           SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           {
-            echo "### Rollback → \`${SHA:0:7}\`"
+            echo "### Rollback ${{ inputs.environment }} → \`${SHA:0:7}\`"
             echo
             echo "- Người chạy: ${{ github.actor }}"
             echo "- Lý do: $REASON"
