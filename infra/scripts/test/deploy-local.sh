@@ -11,6 +11,7 @@
 #  12) monitor.sh: phát hiện dịch vụ chết → cảnh báo; hồi phục → báo đã ổn; ops.sh chạy được
 #   5b) deploy lần 2 KHÔNG gián đoạn: gọi web liên tục trong lúc thay container → không request nào lỗi
 #  13) image mới hỏng → deploy dừng, bản cũ vẫn phục vụ không gián đoạn, .env trả về bản cũ
+#  15) (SMOKE_E2E=1) Playwright e2e-prod trên cụm vừa dựng: CSP không chặn gì, PDF, WebSocket, 413 JSON
 #  14) sao lưu: bản trên VM + kho S3 (mã hóa), kiểm tra khôi phục, sai mật khẩu bị phát hiện,
 #      từ chối đẩy bản chưa mã hóa, tải từ kho về + khôi phục thật trả lại đúng dữ liệu
 # Dùng: API_IMAGE=... WEB_IMAGE=... infra/scripts/test/deploy-local.sh
@@ -276,6 +277,20 @@ check "container web cũ vẫn chạy, không có container thừa" test "$(dc p
 check ".env trả về image web cũ" test "$(get_env WEB_IMAGE)" = "$good_web"
 check "log nói rõ đã giữ bản cũ" grep -q "giữ nguyên bản cũ" "$APP_DIR/deploy3.log"
 check "health vẫn ok sau lần deploy hỏng" sh -c 'curl -fsSk https://localhost/api/v1/health | grep -q ok'
+
+echo "== 15. Header bảo mật + Playwright trên cụm production dựng thử =="
+check "CSP trên trang React" sh -c 'curl -skI https://localhost/viec-lam | grep -qi "^content-security-policy: default-src .self."'
+check "CSP trên file JS" sh -c 'curl -skI "https://localhost$(curl -sk https://localhost/ | grep -o "/assets/index-[^\"]*\.js" | head -1)" | grep -qi "^content-security-policy:"'
+check "Swagger /docs không bị CSP của web chặn (chỉ có CSP của helmet)" sh -c '[ "$(curl -skI -L https://localhost/docs/ | grep -ci "^content-security-policy:")" -le 1 ]'
+check "Permissions-Policy + HSTS includeSubDomains" sh -c 'h=$(curl -skI https://localhost/); printf "%s" "$h" | grep -qi "^permissions-policy: camera=()" && printf "%s" "$h" | grep -qi "includeSubDomains"'
+check "file > 6 MB → 413 JSON tiếng Việt từ Nginx" sh -c 'head -c 7340032 /dev/zero > "$1/big.bin"; r=$(curl -sk -F "file=@$1/big.bin" https://localhost/api/v1/candidates/me/avatar); printf "%s" "$r" | grep -q "\"statusCode\":413" && printf "%s" "$r" | grep -q "tối đa"' _ "$APP_DIR"
+if [ "${SMOKE_E2E:-0}" = "1" ]; then
+  if (cd "$REPO/apps/web" && BASE_URL=https://localhost IGNORE_HTTPS_ERRORS=1 npx playwright test -c playwright.prod.config.ts --reporter=list); then
+    pass "Playwright e2e-prod (CSP, PDF, WebSocket, đăng nhập) trên cụm dựng thử"
+  else
+    fail "Playwright e2e-prod trên cụm dựng thử"
+  fi
+fi
 
 echo
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E 'jobnph-(api|web)' | sort -u || true

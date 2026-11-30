@@ -113,7 +113,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -127,6 +127,17 @@ jobs:
           pattern: image-*
           merge-multiple: false
 
+      # Playwright để chạy e2e-prod (CSP, PDF, WebSocket) trên cụm dựng thử TRƯỚC khi lên production.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
       - name: Nạp image
         run: |
           for app in api web; do gunzip -c "image-$app/image-$app.tar.gz" | docker load; done
@@ -136,6 +147,7 @@ jobs:
         env:
           API_IMAGE: ${{ env.REGISTRY }}/jobnph-api:${{ github.sha }}
           WEB_IMAGE: ${{ env.REGISTRY }}/jobnph-web:${{ github.sha }}
+          SMOKE_E2E: '1'
         run: |
           set -o pipefail
           bash infra/scripts/test/deploy-local.sh 2>&1 | tee smoke.log

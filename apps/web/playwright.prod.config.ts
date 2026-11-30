@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Kiểm tra WEB THẬT sau mỗi lần deploy (GitHub Actions, job "verify").
+ * Kiểm tra WEB THẬT sau mỗi lần deploy (GitHub Actions, job "verify") — và chạy trước trên cụm production
+ * dựng thử trong CI (job "smoke", BASE_URL=https://localhost) để bắt lỗi (vd vi phạm CSP) TRƯỚC khi lên thật.
  * Không dựng server nào: chạy thẳng vào BASE_URL (mặc định https://jobnph.click).
  * Chỉ đọc + đăng nhập bằng tài khoản demo → không tạo dữ liệu rác trên production.
  */
@@ -18,6 +19,8 @@ export default defineConfig({
     locale: 'vi-VN',
     timezoneId: 'Asia/Ho_Chi_Minh',
     trace: 'retain-on-failure',
+    // Chạy thử trên CI (deploy-local.sh, chứng chỉ tự ký của Caddy): IGNORE_HTTPS_ERRORS=1
+    ignoreHTTPSErrors: process.env.IGNORE_HTTPS_ERRORS === '1',
   },
   projects: [
     {
