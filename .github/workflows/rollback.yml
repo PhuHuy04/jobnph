@@ -1,0 +1,101 @@
+# Quay lại một bản đã từng deploy — dùng khi bản mới có lỗi mà chưa kịp sửa.
+# Actions → Rollback → Run workflow → nhập mã commit (lấy ở trang Commits hoặc bình luận "Deploy" trên commit).
+#
+# Không build lại: dùng đúng image đã build + đã chạy thử của commit đó trên GHCR, nên nhanh (vài phút)
+# và vẫn thay container không gián đoạn, vẫn cần duyệt ở environment "production".
+#
+# Lưu ý CSDL: rollback KHÔNG hoàn tác migration. Migration của JobNPH chỉ "thêm" (cột/bảng mới, không xóa,
+# không đổi tên) nên code cũ vẫn chạy được trên CSDL mới. PR nào có migration phá vỡ điều đó phải ghi rõ
+# trong "Deployment notes" và không được rollback qua nó.
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Mã commit muốn quay lại (≥ 7 ký tự, phải nằm trên nhánh main)
+        required: true
+        type: string
+      reason:
+        description: Lý do (ghi vào báo cáo)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Chung hàng đợi với deploy.yml: không bao giờ có deploy và rollback chạy chồng lên nhau.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/phuhuy04
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Kiểm tra commit
+        id: sha
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          # Chỉ nhận chữ số hex: không cho chuỗi lạ chen vào lệnh.
+          [[ "$INPUT_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] || { echo "::error::Mã commit không hợp lệ: $INPUT_SHA"; exit 1; }
+          sha=$(git rev-parse --verify --quiet "${INPUT_SHA}^{commit}") || { echo "::error::Không tìm thấy commit $INPUT_SHA"; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::Commit $sha không nằm trên main"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          git log -1 --format='Quay lại: %h %s (%an, %ad)' --date=short "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Image của commit còn trên GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for app in api web; do
+            docker manifest inspect "$REGISTRY/jobnph-$app:$SHA" > /dev/null \
+              || { echo "::error::Không có image $REGISTRY/jobnph-$app:$SHA (commit này chưa từng được build/deploy?)"; exit 1; }
+            echo "✓ $REGISTRY/jobnph-$app:$SHA"
+          done
+
+  deploy:
+    needs: resolve
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy-vm.yml
+    with:
+      sha: ${{ needs.resolve.outputs.sha }}
+    secrets: inherit
+
+  report:
+    needs: [resolve, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tóm tắt
+        env:
+          REASON: ${{ inputs.reason }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          {
+            echo "### Rollback → \`${SHA:0:7}\`"
+            echo
+            echo "- Người chạy: ${{ github.actor }}"
+            echo "- Lý do: $REASON"
+            echo "- Kiểm tra commit + image: ${{ needs.resolve.result }}"
+            echo "- Deploy + kiểm tra web thật: ${{ needs.deploy.result }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "${{ needs.deploy.result }}" = success ]

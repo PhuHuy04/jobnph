@@ -2,7 +2,9 @@
 #
 #   PR vào main      : build image ARM64 + chạy thử cả cụm production trên runner (không deploy)
 #   push main / tag v*: chạy lại toàn bộ test → build + đẩy image lên GHCR → chạy thử cả cụm
-#                       → deploy lên VM Oracle qua SSH → kiểm tra web thật (curl + Playwright)
+#                       → deploy lên VM Oracle qua SSH (thay container không gián đoạn)
+#                       → kiểm tra web thật (curl + Playwright). Bước deploy nằm ở deploy-vm.yml.
+#   Quay lại bản cũ   : Actions → Rollback → Run workflow (rollback.yml).
 #   Mọi trường hợp    : ghi báo cáo thành bình luận trên commit.
 #
 # Secrets cần có (Settings → Secrets and variables → Actions):
@@ -145,115 +147,21 @@ jobs:
             image-sizes.txt
           retention-days: 7
 
-  # ---------- 4. Deploy thật lên VM ----------
+  # ---------- 4–5. Deploy lên VM + kiểm tra web thật (workflow dùng chung với rollback.yml) ----------
   deploy:
     needs: smoke
     if: ${{ !cancelled() && needs.smoke.result == 'success' && github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: production
-      url: https://jobnph.click
     permissions:
       contents: read
       packages: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Chuẩn bị khóa SSH
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: |
-          if [ -z "$SSH_HOST" ]; then echo "::error::Thiếu secret SSH_HOST"; exit 1; fi
-          if [ -z "$SSH_PRIVATE_KEY" ]; then echo "::error::Thiếu secret SSH_PRIVATE_KEY"; exit 1; fi
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -T 20 -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          printf 'Host vm\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  ServerAliveInterval 30\n' "$SSH_HOST" "$SSH_USER" > ~/.ssh/config
-          ssh vm 'echo "SSH OK: $(uname -m), $(lsb_release -ds 2>/dev/null)"'
-
-      - name: Chép thư mục infra lên VM
-        run: tar czf - infra | ssh vm 'sudo mkdir -p /opt/jobnph && sudo rm -rf /opt/jobnph/infra && sudo tar xzf - -C /opt/jobnph && sudo chmod +x /opt/jobnph/infra/scripts/*.sh'
-
-      - name: Chạy deploy.sh trên VM
-        env:
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-          SENTRY_DSN_WEB: ${{ secrets.SENTRY_DSN_WEB }}
-          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -o pipefail
-          # Bí mật đi qua stdin → không nằm trên dòng lệnh, không ghi ra đĩa.
-          {
-            printf 'API_IMAGE=%s\n' "$REGISTRY/jobnph-api:${{ github.sha }}"
-            printf 'WEB_IMAGE=%s\n' "$REGISTRY/jobnph-web:${{ github.sha }}"
-            printf 'DOMAIN=%s\n' "$DOMAIN"
-            printf 'SMTP_USER=%s\n' "$SMTP_USER"
-            printf 'SMTP_PASS=%s\n' "$SMTP_PASS"
-            printf 'SENTRY_DSN=%s\n' "$SENTRY_DSN"
-            printf 'SENTRY_DSN_WEB=%s\n' "$SENTRY_DSN_WEB"
-            printf 'ALERT_EMAIL=%s\n' "$ALERT_EMAIL"
-            printf 'GHCR_USER=%s\n' "${{ github.actor }}"
-            printf 'GHCR_TOKEN=%s\n' "$GHCR_TOKEN"
-          } | ssh vm 'sudo bash /opt/jobnph/infra/scripts/deploy.sh --env-stdin' 2>&1 | tee deploy.log
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: log-deploy
-          path: deploy.log
-          retention-days: 7
-
-  # ---------- 5. Kiểm tra web thật từ bên ngoài ----------
-  verify:
-    needs: deploy
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: HTTPS, chứng chỉ, chuyển hướng
-        run: |
-          set -o pipefail
-          {
-            echo "== health =="
-            curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$DOMAIN/api/v1/health"; echo
-            echo "== http → https =="
-            curl -sI "http://$DOMAIN/viec-lam" | grep -i '^location: https://jobnph.click/viec-lam'
-            echo "== www → gốc =="
-            curl -sI "https://www.$DOMAIN/" | grep -i '^location: https://jobnph.click/'
-            echo "== chứng chỉ =="
-            curl -svo /dev/null "https://$DOMAIN/" 2>&1 | grep -E 'subject:|expire date:|issuer:'
-          } 2>&1 | tee verify.log
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Playwright kiểm tra web thật
-        run: |
-          set -o pipefail
-          npm ci
-          npx playwright install --with-deps chromium
-          cd apps/web
-          BASE_URL="https://$DOMAIN" npx playwright test -c playwright.prod.config.ts --reporter=list 2>&1 | tee -a ../../verify.log
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: log-verify
-          path: verify.log
-          retention-days: 7
+    uses: ./.github/workflows/deploy-vm.yml
+    with:
+      sha: ${{ github.sha }}
+    secrets: inherit
 
   # ---------- 6. Báo cáo: bình luận lên commit (đọc được cả khi không mở được trang Actions) ----------
   report:
-    needs: [api-tests, web-tests, build, smoke, deploy, verify]
+    needs: [api-tests, web-tests, build, smoke, deploy]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -286,8 +194,7 @@ jobs:
             echo "| web-tests | ${{ needs.web-tests.result }} |"
             echo "| build | ${{ needs.build.result }} |"
             echo "| smoke | ${{ needs.smoke.result }} |"
-            echo "| deploy | ${{ needs.deploy.result }} |"
-            echo "| verify | ${{ needs.verify.result }} |"
+            echo "| deploy + verify | ${{ needs.deploy.result }} |"
             echo
             echo "Run: $RUN_URL"
             if [ -f log-smoke/image-sizes.txt ]; then echo; echo '```'; cat log-smoke/image-sizes.txt; echo '```'; fi
