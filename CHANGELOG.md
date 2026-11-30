@@ -28,6 +28,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Weekly `verify-backup.sh`: downloads the newest off-site backup, decrypts it and restores it into a throwaway
   Postgres to prove it is restorable; `monitor.sh` alerts when off-site copies or verification are overdue.
 - `fetch-backup.sh` to download and decrypt any off-site backup for `restore.sh`; disaster-recovery steps in the runbook.
+- Global API rate limit per IP (600/min, uploads 30/min; configurable with `THROTTLE_LIMIT` /
+  `THROTTLE_UPLOAD_LIMIT`), returning 429 with a Vietnamese message. Health checks are exempt.
+- Content-Security-Policy on the web app (scripts only from the site itself; WebAssembly allowed for the PDF
+  builder), Permissions-Policy and Cross-Origin-Opener-Policy. The CI rehearsal now runs the production
+  Playwright suite against the local stack and fails on any CSP violation.
+- Bounded Postgres pool (`DB_POOL_MAX`, default 10) with `statement_timeout` (20 s), idle-in-transaction
+  timeout (60 s) and a connection timeout for the API.
 - Redesigned home page: hero search, paged category menu, auto-rotating feature banners,
   "Việc làm nổi bật" grid (3 columns, quick filters by location / salary / experience /
   category, arrow pagination) and a logo grid of top companies.
@@ -51,6 +58,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Candidate avatars shown in the employer applicant table, board and application detail.
 
 ### Changed
+- Upload size limits come from one place and match on every layer: Nginx `client_max_body_size` = API hard limit
+  (6 MB) > per-type limits (image 2 MB, CV 5 MB) = browser checks, enforced by a test. Oversized requests rejected
+  by Nginx now return the API's JSON error format in Vietnamese instead of an HTML page.
+- HSTS now includes subdomains.
 - Local backups are validated before replacing older ones (dump header, gzip integrity) and the backup log is trimmed.
 - The VM deploy and post-deploy verification moved to a reusable workflow (`deploy-vm.yml`) shared by Deploy and
   Rollback.
