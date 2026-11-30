@@ -21,6 +21,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
     // Chạy thử trên CI (deploy-local.sh, chứng chỉ tự ký của Caddy): IGNORE_HTTPS_ERRORS=1
     ignoreHTTPSErrors: process.env.IGNORE_HTTPS_ERRORS === '1',
+    // Staging cần tên + mật khẩu để xem trang (basic auth). Chỉ gửi khi server yêu cầu (401 kèm thử thách),
+    // nên request API (đã có JWT riêng, không bị basic auth) không bị ảnh hưởng.
+    ...(process.env.BASIC_AUTH_USER
+      ? { httpCredentials: { username: process.env.BASIC_AUTH_USER, password: process.env.BASIC_AUTH_PASSWORD ?? '' } }
+      : {}),
   },
   projects: [
     {
