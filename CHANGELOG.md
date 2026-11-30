@@ -30,6 +30,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Candidate avatars shown in the employer applicant table, board and application detail.
 
 ### Changed
+- Home banners all share one fixed height and rotate every 5 s (was 6 s); the category column
+  matches the banner height and keeps room for 6 rows on every page. Carousel, category and
+  announcement arrows no longer move between clicks, and announcement arrows are 32 px targets.
 - The layout is fixed on phones: pinch-zoom and double-tap zoom are disabled.
 - Admin company review cards keep the name readable on phones (actions on their own row).
 - Mobile menu now lists the signed-in role's pages (applications, CVs, jobs, moderation…).
