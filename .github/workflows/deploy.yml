@@ -10,6 +10,10 @@
 #   SSH_PRIVATE_KEY — khóa SSH vào VM (user ubuntu)
 #   SMTP_USER       — địa chỉ Gmail gửi mail
 #   SMTP_PASS       — App Password của Gmail
+# Tùy chọn (thiếu thì tính năng tương ứng tắt — xem docs/van-hanh.md):
+#   SENTRY_DSN      — theo dõi lỗi của API
+#   SENTRY_DSN_WEB  — theo dõi lỗi trên trình duyệt
+#   ALERT_EMAIL     — nơi nhận email cảnh báo của monitor.sh (mặc định SMTP_USER)
 name: Deploy
 
 on:
@@ -177,6 +181,9 @@ jobs:
         env:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_DSN_WEB: ${{ secrets.SENTRY_DSN_WEB }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -o pipefail
@@ -187,6 +194,9 @@ jobs:
             printf 'DOMAIN=%s\n' "$DOMAIN"
             printf 'SMTP_USER=%s\n' "$SMTP_USER"
             printf 'SMTP_PASS=%s\n' "$SMTP_PASS"
+            printf 'SENTRY_DSN=%s\n' "$SENTRY_DSN"
+            printf 'SENTRY_DSN_WEB=%s\n' "$SENTRY_DSN_WEB"
+            printf 'ALERT_EMAIL=%s\n' "$ALERT_EMAIL"
             printf 'GHCR_USER=%s\n' "${{ github.actor }}"
             printf 'GHCR_TOKEN=%s\n' "$GHCR_TOKEN"
           } | ssh vm 'sudo bash /opt/jobnph/infra/scripts/deploy.sh --env-stdin' 2>&1 | tee deploy.log
