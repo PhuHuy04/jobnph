@@ -20,3 +20,14 @@ export function detectFileKind(buf: Buffer): FileKind | null {
 
 export const IMAGE_KINDS: FileKind[] = ['jpg', 'png', 'webp'];
 export const MB = 1024 * 1024;
+
+/**
+ * Giới hạn dung lượng — MỘT nguồn sự thật, được test đối chiếu với:
+ *   - Nginx client_max_body_size (infra/nginx/snippets/common.conf) = UPLOAD_MAX_BYTES
+ *   - kiểm tra phía trình duyệt (apps/web/src/lib/file-checks.ts) = IMAGE_MAX_BYTES, CV_MAX_BYTES
+ * UPLOAD_MAX_BYTES lớn hơn giới hạn từng loại 1 MB: file 5–6 MB vẫn tới được API để nhận thông báo
+ * tiếng Việt chính xác ("CV tối đa 5 MB") thay vì lỗi chung chung.
+ */
+export const IMAGE_MAX_BYTES = 2 * MB;
+export const CV_MAX_BYTES = 5 * MB;
+export const UPLOAD_MAX_BYTES = 6 * MB;
