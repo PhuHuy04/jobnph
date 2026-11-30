@@ -7,6 +7,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Network status banner on every page: offline notice that explains what happens to save/send actions, and a short
+  "back online" notice (data refetches automatically).
+- `POST /auth/session` restores the session on page load and answers "not signed in" with 200 instead of 401, so
+  guests no longer see red 401 errors in the browser console. `/auth/refresh` keeps its 401 semantics.
 - Production monitoring: `monitor.sh` (cron every 5 min) checks containers, crash restarts, host CPU/RAM/disk,
   per-container memory vs limit, backup age and certificate expiry, and emails an alert when the state changes
   (reminder every 6 h, "recovered" mail when fixed). Metrics are kept for 14 days.
@@ -68,6 +72,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Candidate avatars shown in the employer applicant table, board and application detail.
 
 ### Changed
+- Requests time out after 20 s (uploads 120 s) and the UI explains the cause: offline, timeout, server unreachable,
+  server busy (HTML 502–504) or the API's own message. Mutations fail fast when offline instead of hanging and
+  replaying later; queries no longer auto-retry timeouts.
+- Double-submit protection completed: save/follow toggles ignore clicks while a request is in flight, employer job row
+  actions (submit, duplicate) are disabled while one runs, avatar upload shows progress and locks the controls, and
+  "mark all read" reports errors.
 - Upload size limits come from one place and match on every layer: Nginx `client_max_body_size` = API hard limit
   (6 MB) > per-type limits (image 2 MB, CV 5 MB) = browser checks, enforced by a test. Oversized requests rejected
   by Nginx now return the API's JSON error format in Vietnamese instead of an HTML page.
