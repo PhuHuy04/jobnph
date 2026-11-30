@@ -13,7 +13,7 @@ EDGE_SITE="$EDGE_HOME/scripts/site.sh"
 # shellcheck disable=SC2034  # dùng trong deploy.sh, monitor.sh
 DEPLOY_LOCK="$APP_DIR/.deploy.lock"
 # Các khóa trong .env có giá trị bí mật — luôn bị che khi in log ra ngoài.
-SECRET_KEYS='POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS SENTRY_DSN SENTRY_DSN_WEB'
+SECRET_KEYS='POSTGRES_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD SMTP_PASS SENTRY_DSN SENTRY_DSN_WEB BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE'
 
 log() { printf '[jobnph %s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 die() { log "LỖI: $*" >&2; exit 1; }
@@ -110,3 +110,57 @@ send_alert() {
   [ "$rc" = 0 ] || log "Gửi email cảnh báo thất bại (curl $rc): $subject"
   return "$rc"
 }
+
+# ---------- Sao lưu ra ngoài máy (Object Storage chuẩn S3, vd Oracle) ----------
+# rclone chạy trong container (không cài gì lên VM). Cấu hình remote "offsite" đi qua --env-file tạm
+# (quyền 600) → khóa truy cập không nằm trên dòng lệnh, không ghi vào file cấu hình nào.
+RCLONE_IMAGE=${RCLONE_IMAGE:-rclone/rclone:1.75.0}
+BACKUP_DIR="$APP_DIR/backups"
+
+offsite_enabled() { [ -n "$(get_env BACKUP_S3_BUCKET)" ]; }
+
+# Đường dẫn trên kho: offsite:<bucket>/<tiền tố, mặc định jobnph>
+offsite_path() {
+  local prefix
+  prefix=$(get_env BACKUP_S3_PREFIX)
+  printf 'offsite:%s/%s' "$(get_env BACKUP_S3_BUCKET)" "${prefix:-jobnph}"
+}
+
+# rclone_run <lệnh rclone...> — thư mục backups của VM gắn vào /data trong container.
+rclone_run() {
+  local envf rc=0
+  envf=$(mktemp)
+  chmod 600 "$envf"
+  {
+    echo "RCLONE_CONFIG_OFFSITE_TYPE=s3"
+    echo "RCLONE_CONFIG_OFFSITE_PROVIDER=Other"
+    echo "RCLONE_CONFIG_OFFSITE_ENDPOINT=$(get_env BACKUP_S3_ENDPOINT)"
+    echo "RCLONE_CONFIG_OFFSITE_REGION=$(get_env BACKUP_S3_REGION)"
+    echo "RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID=$(get_env BACKUP_S3_ACCESS_KEY)"
+    echo "RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY=$(get_env BACKUP_S3_SECRET_KEY)"
+    echo "RCLONE_CONFIG_OFFSITE_FORCE_PATH_STYLE=true"
+    echo "RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true"
+  } > "$envf"
+  docker run --rm --env-file "$envf" ${RCLONE_DOCKER_NETWORK:+--network "$RCLONE_DOCKER_NETWORK"} \
+    -v "$BACKUP_DIR:/data" "$RCLONE_IMAGE" "$@" || rc=$?
+  rm -f "$envf"
+  return "$rc"
+}
+
+# Mã hóa / giải mã bằng BACKUP_PASSPHRASE (AES-256, khóa dẫn xuất PBKDF2 200 000 vòng).
+# Mật khẩu đi qua file tạm, không qua tham số dòng lệnh.
+_with_passfile() {
+  local pass passfile rc=0
+  pass=$(get_env BACKUP_PASSPHRASE)
+  [ -n "$pass" ] || { log "Thiếu BACKUP_PASSPHRASE"; return 1; }
+  passfile=$(mktemp)
+  chmod 600 "$passfile"
+  printf '%s' "$pass" > "$passfile"
+  "$@" "$passfile" || rc=$?
+  rm -f "$passfile"
+  return "$rc"
+}
+_enc() { openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$1" -out "$2" -pass "file:$3"; }
+_dec() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$1" -out "$2" -pass "file:$3"; }
+encrypt_file() { _with_passfile _enc "$1" "$2"; }
+decrypt_file() { _with_passfile _dec "$1" "$2"; }
