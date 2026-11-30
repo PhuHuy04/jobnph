@@ -75,6 +75,8 @@ Tài khoản dùng thử không sửa được trang công ty, ảnh đại di�
   - tự deploy lên Oracle Cloud sau khi merge, **không gián đoạn** (blue/green, CI kiểm chứng 0 request lỗi lúc deploy);
   - rollback một nút về bất kỳ bản nào đã build;
   - HTTPS tự gia hạn, sao lưu hằng đêm (mã hóa, đẩy ra Object Storage, mỗi tuần tự kiểm tra khôi phục được).
+- **Bảo vệ dữ liệu cá nhân** (Luật 91/2025/QH15): trang Chính sách bảo mật và Điều khoản; người dùng tự **tải dữ liệu** (JSON)
+  và **xóa tài khoản** — dữ liệu cá nhân bị xóa/ẩn danh trong một transaction, file CV/ảnh bị xóa, mọi phiên bị thu hồi.
 - **Giám sát production:** cảnh báo qua email khi dịch vụ chết, hết RAM, đầy ổ đĩa hoặc quá hạn sao lưu; kiểm tra uptime
   từ bên ngoài; theo dõi lỗi bằng Sentry. Xem [`docs/van-hanh.md`](docs/van-hanh.md).
 
@@ -143,6 +145,8 @@ Mọi thay đổi đi qua Pull Request, CI và người duyệt trước khi lê
 
 ## Giấy phép
 
-Dự án học tập cá nhân. "TopCV" là thương hiệu của chủ sở hữu tương ứng.
+Dự án học tập cá nhân. Mã nguồn được công khai để **xem và đánh giá** (giảng viên, nhà tuyển dụng); mọi quyền khác
+được bảo lưu — không sao chép, sửa đổi, triển khai lại hay dùng như sản phẩm của mình khi chưa được cho phép. Xem [LICENSE](LICENSE).
+"TopCV" là thương hiệu của chủ sở hữu tương ứng.
 Font **Be Vietnam Pro** (dùng trong CV xuất PDF) theo giấy phép SIL Open Font License 1.1 (`apps/web/public/fonts/OFL.txt`).
 Ảnh minh họa trong dữ liệu demo do server tự vẽ khi seed: logo và ảnh bìa là thiết kế riêng của dự án (không dùng logo của công ty thật); ảnh đại diện dùng bộ [Avataaars](https://avataaars.com) của Pablo Stanley qua thư viện DiceBear (miễn phí cả mục đích thương mại).
