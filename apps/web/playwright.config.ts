@@ -68,6 +68,9 @@ export default defineConfig({
         SMTP_PORT: String(E2E.smtpPort),
         SMTP_USER: '',
         SMTP_PASS: '',
+        // Cả bộ test chạy từ 1 IP, nhanh hơn người thật nhiều lần → nới giới hạn request mỗi IP.
+        THROTTLE_LIMIT: '100000',
+        THROTTLE_UPLOAD_LIMIT: '100000',
       },
     },
     {

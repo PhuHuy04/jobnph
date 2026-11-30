@@ -9,6 +9,9 @@ const testEnv: Record<string, string> = {
   JWT_REFRESH_SECRET: 'test-refresh-secret-0123456789',
   UPLOAD_DIR: './data/test-uploads',
   APP_URL: 'http://localhost:5173',
+  // Test gửi rất nhiều request từ cùng 1 IP → nới giới hạn; throttle.e2e-spec.ts tự đặt giới hạn nhỏ để kiểm tra.
+  THROTTLE_LIMIT: '100000',
+  THROTTLE_UPLOAD_LIMIT: '100000',
 };
 Object.assign(process.env, testEnv);
 

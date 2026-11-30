@@ -62,6 +62,12 @@ export const envValidationSchema = Joi.object({
   // Theo dõi lỗi (tùy chọn). Để trống = tắt.
   SENTRY_DSN: Joi.string().uri({ scheme: ['https'] }).allow('').optional(),
   SENTRY_ENVIRONMENT: Joi.string().allow('').optional(),
+  // Giới hạn request mỗi IP mỗi phút (toàn API / riêng upload) — xem common/throttle.
+  THROTTLE_LIMIT: Joi.number().integer().min(1).default(600),
+  THROTTLE_UPLOAD_LIMIT: Joi.number().integer().min(1).default(30),
+  // Pool kết nối Postgres và hạn thời gian mỗi truy vấn — xem config/typeorm.config.ts.
+  DB_POOL_MAX: Joi.number().integer().min(2).max(50).default(10),
+  DB_STATEMENT_TIMEOUT_MS: Joi.number().integer().min(1000).default(20_000),
   // Mã commit của image đang chạy — deploy.sh ghi vào .env.
   APP_VERSION: Joi.string().allow('').optional(),
   ADMIN_EMAIL: Joi.string().email({ tlds: { allow: false } }).default('admin@jobnph.local'),

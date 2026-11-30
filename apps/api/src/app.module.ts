@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ThrottleModule } from './common/throttle/throttle.module.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmOptions } from './config/typeorm.config.js';
 import { AdminModule } from './modules/admin/admin.module.js';
@@ -33,9 +34,14 @@ import { UsersModule } from './modules/users/users.module.js';
       validationSchema: envValidationSchema,
       ignoreEnvFile: process.env.NODE_ENV === 'test', // test dùng biến từ vitest config, không đọc .env
     }),
+    ThrottleModule,
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => typeOrmOptions(config.getOrThrow('DATABASE_URL')),
+      useFactory: (config: ConfigService) =>
+        typeOrmOptions(config.getOrThrow('DATABASE_URL'), {
+          poolMax: config.get<number>('DB_POOL_MAX'),
+          statementTimeoutMs: config.get<number>('DB_STATEMENT_TIMEOUT_MS'),
+        }),
     }),
     ScheduleModule.forRoot(),
     MailModule,
