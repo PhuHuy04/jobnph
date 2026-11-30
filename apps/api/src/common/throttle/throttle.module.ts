@@ -7,6 +7,12 @@ export const THROTTLE_TTL_MS = 60_000;
 export const THROTTLE_MESSAGE = 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút';
 
 /**
+ * Giới hạn riêng cho thao tác nhạy cảm (xóa tài khoản, tải dữ liệu): `n` lần/phút/IP.
+ * THROTTLE_SENSITIVE_LIMIT ghi đè (bộ test đặt rất lớn vì gọi liên tục từ 1 IP).
+ */
+export const sensitiveLimit = (n: number) => () => Number(process.env.THROTTLE_SENSITIVE_LIMIT) || n;
+
+/**
  * Giới hạn số request mỗi IP cho TOÀN BỘ API (chống spam, cào dữ liệu, dò quét).
  * - Mặc định 600 request/phút/IP — một người dùng thật không bao giờ chạm tới, kể cả nhiều người
  *   dùng chung một IP (mạng trường học, công ty). Đổi bằng THROTTLE_LIMIT.

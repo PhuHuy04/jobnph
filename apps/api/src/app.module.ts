@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottleModule } from './common/throttle/throttle.module.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmOptions } from './config/typeorm.config.js';
+import { AccountModule } from './modules/account/account.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { ApplicationsModule } from './modules/applications/applications.module.js';
 import { StatsModule } from './modules/stats/stats.module.js';
@@ -65,6 +66,7 @@ import { UsersModule } from './modules/users/users.module.js';
     SavedJobsModule,
     SkillsModule,
     AdminModule,
+    AccountModule,
   ],
 })
 export class AppModule {}

@@ -12,6 +12,7 @@ const testEnv: Record<string, string> = {
   // Test gửi rất nhiều request từ cùng 1 IP → nới giới hạn; throttle.e2e-spec.ts tự đặt giới hạn nhỏ để kiểm tra.
   THROTTLE_LIMIT: '100000',
   THROTTLE_UPLOAD_LIMIT: '100000',
+  THROTTLE_SENSITIVE_LIMIT: '100000',
 };
 Object.assign(process.env, testEnv);
 
