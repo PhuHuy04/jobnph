@@ -6,9 +6,10 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { QueryFailedError } from 'typeorm';
 
+import { reportError } from '../observability/error-reporter.js';
 import { hasNonAscii } from '../utils/text.js';
 
 export const isAscii = (s: string) => !hasNonAscii(s);
@@ -39,6 +40,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const body = this.toBody(exception);
     if (body.statusCode >= 500) {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+      // Chỉ lỗi hệ thống (5xx) mới đáng báo động; lỗi 4xx là người dùng gửi sai, không phải bug.
+      const req = host.switchToHttp().getRequest<Request | undefined>();
+      reportError(exception, { method: req?.method, route: req?.route?.path ?? req?.path });
     }
     res.status(body.statusCode).json(body);
   }
