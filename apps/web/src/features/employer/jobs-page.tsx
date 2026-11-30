@@ -122,7 +122,7 @@ export function EmployerJobsPage() {
                             </Link>
                           )}
                           {a.includes('submit') && (
-                            <Button size="icon" variant="ghost" disabled={!verified} title={verified ? 'Gửi duyệt' : 'Công ty cần được xác minh trước'} aria-label={`Gửi duyệt ${j.title}`} onClick={() => act.mutate({ kind: 'submit', id: j.id })}>
+                            <Button size="icon" variant="ghost" disabled={!verified || act.isPending} title={verified ? 'Gửi duyệt' : 'Công ty cần được xác minh trước'} aria-label={`Gửi duyệt ${j.title}`} onClick={() => act.mutate({ kind: 'submit', id: j.id })}>
                               <Send className="size-4" />
                             </Button>
                           )}
@@ -131,7 +131,8 @@ export function EmployerJobsPage() {
                               <Lock className="size-4" />
                             </Button>
                           )}
-                          <Button size="icon" variant="ghost" title="Nhân bản" aria-label={`Nhân bản ${j.title}`} onClick={() => act.mutate({ kind: 'duplicate', id: j.id })}>
+                          {/* Đang chạy một thao tác → khóa nút (bấm 2 lần "Nhân bản" không tạo 2 bản sao). */}
+                          <Button size="icon" variant="ghost" disabled={act.isPending} title="Nhân bản" aria-label={`Nhân bản ${j.title}`} onClick={() => act.mutate({ kind: 'duplicate', id: j.id })}>
                             <Copy className="size-4" />
                           </Button>
                           {a.includes('delete') && (

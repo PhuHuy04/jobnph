@@ -21,12 +21,15 @@ export function FollowButton({ companyId, className }: { companyId: number; clas
       navigate(`/dang-nhap?redirect=${encodeURIComponent(location.pathname + location.search)}`);
       return;
     }
+    // Đang gửi lần trước → bỏ qua (bấm liên tục không gửi lệnh bật/tắt chồng chéo, lệch trạng thái).
+    if (toggle.isPending) return;
     toggle.mutate({ companyId, following }, { onError: (e) => toast.error(getErrorMessage(e)) });
   };
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-busy={toggle.isPending || undefined}
       aria-pressed={following}
       title={following ? 'Bỏ theo dõi' : 'Nhận thông báo khi công ty đăng tin mới'}
       className={cn(

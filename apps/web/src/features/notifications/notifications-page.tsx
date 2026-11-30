@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCheck } from 'lucide-react';
+import { toast } from 'sonner';
+import { getErrorMessage } from '@/api/errors';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { getNotifications, markAllRead, markRead } from '@/api/endpoints/notifications';
@@ -20,7 +22,7 @@ export function NotificationsPage() {
   const params = { page, limit: 20 };
   const query = useQuery({ queryKey: qk.notifications.list(params), queryFn: () => getNotifications(params), placeholderData: keepPreviousData });
   const refresh = () => queryClient.invalidateQueries({ queryKey: qk.notifications.all });
-  const readAll = useMutation({ mutationFn: markAllRead, onSuccess: refresh });
+  const readAll = useMutation({ mutationFn: markAllRead, onSuccess: refresh, onError: (e) => toast.error(getErrorMessage(e)) });
 
   const open = async (n: Notification) => {
     if (!n.readAt) {

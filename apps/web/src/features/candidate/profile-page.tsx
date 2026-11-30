@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Trash2 } from 'lucide-react';
+import { Camera, Loader2, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -107,8 +107,15 @@ function ProfileForm({ profile }: { profile: CandidateProfile }) {
           <div className="flex size-28 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-3xl font-bold text-brand-700">
             {profile.avatarUrl ? <img src={profile.avatarUrl} alt="Ảnh đại diện" className="size-full object-cover" /> : profile.fullName.trim().split(/\s+/).pop()?.[0]}
           </div>
-          <button type="button" onClick={() => fileRef.current?.click()} className="absolute right-0 bottom-0 rounded-full border-2 border-white bg-brand-700 p-2 text-white" aria-label="Đổi ảnh đại diện">
-            <Camera className="size-4" />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            disabled={avatar.isPending || dropAvatar.isPending}
+            aria-busy={avatar.isPending || undefined}
+            className="absolute right-0 bottom-0 rounded-full border-2 border-white bg-brand-700 p-2 text-white disabled:opacity-70"
+            aria-label={avatar.isPending ? 'Đang tải ảnh lên' : 'Đổi ảnh đại diện'}
+          >
+            {avatar.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Camera className="size-4" />}
           </button>
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => onPickAvatar(e.target.files?.[0])} />
         </div>
@@ -116,7 +123,7 @@ function ProfileForm({ profile }: { profile: CandidateProfile }) {
         <p className="text-sm text-slate-500">{profile.email}</p>
         <p className="mt-2 text-xs text-slate-400">JPG, PNG, WebP · tối đa 2 MB</p>
         {profile.avatarUrl && (
-          <Button size="sm" variant="ghost" className="mt-2 text-red-600" loading={dropAvatar.isPending} onClick={() => dropAvatar.mutate()}>
+          <Button size="sm" variant="ghost" className="mt-2 text-red-600" loading={dropAvatar.isPending} disabled={avatar.isPending} onClick={() => dropAvatar.mutate()}>
             <Trash2 className="size-4" aria-hidden="true" /> Xóa ảnh đại diện
           </Button>
         )}
