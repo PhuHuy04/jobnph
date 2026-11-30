@@ -71,7 +71,8 @@ Tài khoản dùng thử không sửa được trang công ty, ảnh đại di�
 - **CI/CD hoàn chỉnh:**
   - build image ARM64;
   - chạy thử cả cụm production trên CI trước khi triển khai (deploy 2 lần liên tiếp phải giữ nguyên dữ liệu);
-  - tự deploy lên Oracle Cloud sau khi merge;
+  - tự deploy lên Oracle Cloud sau khi merge, **không gián đoạn** (blue/green, CI kiểm chứng 0 request lỗi lúc deploy);
+  - rollback một nút về bất kỳ bản nào đã build;
   - HTTPS tự gia hạn, sao lưu hằng đêm.
 - **Giám sát production:** cảnh báo qua email khi dịch vụ chết, hết RAM, đầy ổ đĩa hoặc quá hạn sao lưu; kiểm tra uptime
   từ bên ngoài; theo dõi lỗi bằng Sentry. Xem [`docs/van-hanh.md`](docs/van-hanh.md).

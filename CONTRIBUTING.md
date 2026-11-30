@@ -96,6 +96,11 @@ quét mã nguồn và báo lỗi nếu vi phạm các mục có đánh dấu ✓
   rồi **chờ duyệt** ở môi trường `production` trước khi deploy lên VM qua SSH.
 - Sau deploy, workflow tự kiểm tra web thật (curl + Playwright) và ghi kết quả lên commit.
 - PR chỉ sửa tài liệu (`docs/**`, `*.md`) không kích hoạt deploy.
+- Deploy **không gián đoạn**: container mới chạy song song, khỏe rồi mới tắt container cũ; bản mới không
+  khỏe thì bản cũ vẫn phục vụ. Bản mới có lỗi → **Actions → Rollback** (chi tiết: [docs/van-hanh.md](docs/van-hanh.md)).
+- **Migration phải tương thích ngược** (chỉ thêm cột/bảng; xóa hay đổi tên thì chia 2 PR: PR 1 ngừng dùng,
+  PR 2 mới xóa). Lý do: lúc deploy, API cũ vẫn chạy vài giây trên CSDL đã migrate, và rollback không hoàn tác
+  migration. PR nào phá vỡ điều này phải ghi rõ trong "Deployment notes".
 
 ## 6. Phiên bản và phát hành
 
