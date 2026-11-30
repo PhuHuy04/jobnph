@@ -16,6 +16,8 @@
 #   SENTRY_DSN      — theo dõi lỗi của API
 #   SENTRY_DSN_WEB  — theo dõi lỗi trên trình duyệt
 #   ALERT_EMAIL     — nơi nhận email cảnh báo của monitor.sh (mặc định SMTP_USER)
+#   BACKUP_S3_ENDPOINT, BACKUP_S3_REGION, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY,
+#   BACKUP_PASSPHRASE — sao lưu mã hóa ra Object Storage
 name: Deploy
 
 on:
