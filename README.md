@@ -73,6 +73,8 @@ Tài khoản dùng thử không sửa được trang công ty, ảnh đại di�
   - chạy thử cả cụm production trên CI trước khi triển khai (deploy 2 lần liên tiếp phải giữ nguyên dữ liệu);
   - tự deploy lên Oracle Cloud sau khi merge;
   - HTTPS tự gia hạn, sao lưu hằng đêm.
+- **Giám sát production:** cảnh báo qua email khi dịch vụ chết, hết RAM, đầy ổ đĩa hoặc quá hạn sao lưu; kiểm tra uptime
+  từ bên ngoài; theo dõi lỗi bằng Sentry. Xem [`docs/van-hanh.md`](docs/van-hanh.md).
 
 Chi tiết kiến trúc, luật nghiệp vụ và cơ sở dữ liệu: [`docs/kien-truc.md`](docs/kien-truc.md).
 
