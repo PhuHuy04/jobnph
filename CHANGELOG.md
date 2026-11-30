@@ -22,6 +22,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Caddy retries for up to 10 s. The CI rehearsal asserts 0 failed requests during a deploy and a broken-image deploy.
 - One-click rollback workflow (`Actions → Rollback`) that redeploys any commit already built on GHCR, with the
   same approval gate and post-deploy checks (including the reported version).
+- Off-site backups: after the nightly local backup, the dump and uploads are encrypted (AES-256, PBKDF2) with
+  `BACKUP_PASSPHRASE` and copied to S3-compatible storage (Oracle Object Storage) via rclone in a container,
+  kept 30 days. Unencrypted upload is refused. Failures email an alert.
+- Weekly `verify-backup.sh`: downloads the newest off-site backup, decrypts it and restores it into a throwaway
+  Postgres to prove it is restorable; `monitor.sh` alerts when off-site copies or verification are overdue.
+- `fetch-backup.sh` to download and decrypt any off-site backup for `restore.sh`; disaster-recovery steps in the runbook.
 - Redesigned home page: hero search, paged category menu, auto-rotating feature banners,
   "Việc làm nổi bật" grid (3 columns, quick filters by location / salary / experience /
   category, arrow pagination) and a logo grid of top companies.
@@ -45,6 +51,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Candidate avatars shown in the employer applicant table, board and application detail.
 
 ### Changed
+- Local backups are validated before replacing older ones (dump header, gzip integrity) and the backup log is trimmed.
 - The VM deploy and post-deploy verification moved to a reusable workflow (`deploy-vm.yml`) shared by Deploy and
   Rollback.
 - Faster health checks while containers start (`start_interval`); the web health check now goes through Nginx to the API.

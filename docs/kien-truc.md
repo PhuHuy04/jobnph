@@ -133,7 +133,11 @@ Bảng chính: `users`, `refresh_tokens`, `email_tokens`, `provinces`, `wards`, 
    - seed dữ liệu demo chỉ một lần;
    - chờ health check.
 5. **Máy chủ:** Oracle Cloud (ARM). Cổng vào chung Caddy ([nph-server](https://github.com/PhuHuy04/nph-server)) lo HTTPS cho nhiều dự án. Mỗi dự án chạy trong mạng Docker riêng. Postgres không mở cổng ra ngoài.
-6. **Vận hành:** sao lưu DB + file upload mỗi đêm (giữ 7 bản), có script khôi phục; giới hạn RAM từng container; log xoay vòng.
+6. **Vận hành:**
+   - sao lưu DB + file upload mỗi đêm (giữ 7 bản trên VM), mã hóa AES-256 rồi đẩy ra Object Storage (giữ 30 ngày);
+   - mỗi tuần tự khôi phục bản trên kho vào Postgres tạm để chứng minh bản sao lưu dùng được;
+   - có script tải về + khôi phục và quy trình dựng lại khi mất VM;
+   - giới hạn RAM từng container; log xoay vòng.
 7. **Giám sát** (chi tiết: [`van-hanh.md`](van-hanh.md)):
    - `monitor.sh` (cron 5 phút) kiểm tra container, crash, RAM/CPU/ổ đĩa, sao lưu, chứng chỉ và gửi email khi trạng thái đổi;
    - workflow Uptime kiểm tra web từ bên ngoài 15 phút/lần, mở issue `incident` khi sập;

@@ -106,7 +106,70 @@ Rollback **không build lại**: dùng đúng image đã build và đã chạy t
 
 Rollback **không hoàn tác migration** (xem quy tắc migration trong CONTRIBUTING.md). Sau khi rollback, sửa lỗi bằng một PR mới như bình thường.
 
-## 4. Xử lý khi có cảnh báo
+## 4. Sao lưu và khôi phục
+
+### Có gì, ở đâu
+
+| | Trên VM | Kho ngoài (Object Storage, tùy chọn) |
+|---|---|---|
+| Lúc nào | 02:30 mỗi đêm (giờ VN) | Ngay sau bản trên VM |
+| Giữ | 7 bản mới nhất | 30 ngày (`BACKUP_REMOTE_KEEP_DAYS`) |
+| Dạng | `db-*.dump` (pg_dump) + `uploads-*.tar.gz`, quyền 600 | Như bên trái nhưng **mã hóa** AES-256 (`*.enc`) |
+| Kiểm tra khôi phục | `verify-backup.sh` CN 03:30: khôi phục bản mới nhất **từ kho ngoài** vào Postgres tạm và kiểm tra dữ liệu | |
+
+Việc nào lỗi thì đều có email cảnh báo: sao lưu, đẩy kho, kiểm tra khôi phục. Ngoài ra monitor.sh báo khi:
+
+- bản trên VM hoặc bản trên kho quá 26 giờ chưa có bản mới;
+- quá 8 ngày chưa có lần kiểm tra khôi phục nào đạt.
+
+### Bật sao lưu ra kho ngoài (Oracle Object Storage, miễn phí trong Always Free)
+
+1. Oracle Cloud Console → **Storage → Buckets** → Create bucket (ví dụ `jobnph-backups`, Standard, **không public**). Nên chọn region khác region của VM, nếu tài khoản có.
+2. Lấy **namespace**: ở trang chi tiết bucket, hoặc Profile → Tenancy.
+3. Profile → **User settings → Customer secret keys** → Generate secret key, rồi copy:
+   - **Secret key**: chỉ hiện một lần, copy ngay;
+   - **Access key**: nằm trong danh sách key.
+4. Tạo mật khẩu mã hóa dài, ví dụ chạy `openssl rand -base64 32`. **Lưu mật khẩu này vào trình quản lý mật khẩu của bạn.** GitHub Secrets không cho xem lại, và mất mật khẩu thì không giải mã được bản sao lưu nào.
+5. GitHub → Settings → Secrets and variables → Actions và thêm:
+
+   | Secret | Giá trị |
+   |---|---|
+   | `BACKUP_S3_ENDPOINT` | `https://<namespace>.compat.objectstorage.<region>.oraclecloud.com` |
+   | `BACKUP_S3_REGION` | ví dụ `ap-singapore-1` |
+   | `BACKUP_S3_BUCKET` | `jobnph-backups` |
+   | `BACKUP_S3_ACCESS_KEY` | Access key |
+   | `BACKUP_S3_SECRET_KEY` | Secret key |
+   | `BACKUP_PASSPHRASE` | Mật khẩu ở bước 4 |
+
+6. Deploy lại (hoặc chờ lần deploy sau), rồi chạy thử trên VM:
+   ```bash
+   sudo /opt/jobnph/infra/scripts/backup.sh          # phải kết thúc bằng "đã có bản … trên VM và trên kho ngoài"
+   sudo /opt/jobnph/infra/scripts/verify-backup.sh   # phải in "Bản sao lưu khôi phục được: …"
+   ```
+
+Có bucket mà thiếu `BACKUP_PASSPHRASE` thì `backup.sh` **từ chối** đẩy lên kho, vì dữ liệu cá nhân không bao giờ được rời VM ở dạng chưa mã hóa.
+
+### Khôi phục
+
+```bash
+# Từ bản trên VM:
+sudo /opt/jobnph/infra/scripts/restore.sh /opt/jobnph/backups/db-YYYYMMDD-HHMM.dump /opt/jobnph/backups/uploads-YYYYMMDD-HHMM.tar.gz
+# Từ kho ngoài (mới nhất, hoặc chọn mốc: fetch-backup.sh list):
+sudo /opt/jobnph/infra/scripts/restore.sh $(sudo /opt/jobnph/infra/scripts/fetch-backup.sh)
+```
+
+`restore.sh` **ghi đè** dữ liệu hiện tại và hỏi xác nhận trước khi chạy. API dừng trong lúc khôi phục (khoảng 1 phút).
+
+### Mất cả VM: dựng lại từ đầu
+
+1. Tạo VM mới, rồi trỏ DNS `jobnph.click` (và `www`) về IP mới.
+2. Cập nhật secret `SSH_HOST` trên GitHub. Nếu dùng khóa SSH mới thì cập nhật cả `SSH_PRIVATE_KEY`.
+3. Trên VM mới, cài cổng vào chung một lần: `sudo git clone https://github.com/PhuHuy04/nph-server /opt/nph-server && sudo /opt/nph-server/scripts/install.sh`.
+4. Chạy lại workflow Deploy (Actions → Deploy → chọn lần chạy gần nhất của `main` → Re-run). Lần này `deploy.sh` dựng một web mới tinh có dữ liệu demo.
+5. Khôi phục dữ liệu thật: `sudo /opt/jobnph/infra/scripts/restore.sh $(sudo /opt/jobnph/infra/scripts/fetch-backup.sh)`.
+6. VM mới sinh JWT secret mới, nên mọi người dùng phải đăng nhập lại. Mật khẩu admin nằm trong `/opt/jobnph/ADMIN_PASSWORD.txt` mới.
+
+## 5. Xử lý khi có cảnh báo
 
 | Cảnh báo | Làm gì |
 |---|---|
@@ -115,6 +178,8 @@ Rollback **không hoàn tác migration** (xem quy tắc migration trong CONTRIBU
 | Container dùng ≥ 90% RAM | Tìm nguyên nhân trong log. Có thể tăng `mem_limit` trong `infra/docker-compose.prod.yml` qua một PR. |
 | Ổ đĩa ≥ 85% | Chạy `sudo docker system df` để xem phần nào chiếm chỗ, `sudo docker image prune -a` để xóa image cũ, `sudo du -sh /opt/jobnph/backups` để xem dung lượng sao lưu. |
 | Tải CPU cao | Chạy `ops.sh status` để biết container nào ăn CPU, rồi xem `ops.sh logs api` để tìm request bất thường (bị spam?). |
-| Sao lưu quá hạn | Xem `sudo tail -50 /opt/jobnph/backups/backup.log`, rồi chạy tay `sudo /opt/jobnph/infra/scripts/backup.sh`. |
+| Sao lưu quá hạn / thất bại | Xem `sudo tail -50 /opt/jobnph/backups/backup.log`, rồi chạy tay `sudo /opt/jobnph/infra/scripts/backup.sh`. |
+| Chưa đẩy được ra kho ngoài | Khóa truy cập hết hạn hoặc bị xóa? Bucket đầy (Always Free 20 GB)? Chạy tay `backup.sh` để xem lỗi của rclone. |
+| Kiểm tra khôi phục thất bại | **Ưu tiên cao**: bản sao lưu có thể không dùng được. Chạy `sudo /opt/jobnph/infra/scripts/verify-backup.sh` để xem lỗi. Nếu báo sai mật khẩu, kiểm tra `BACKUP_PASSPHRASE` trên GitHub và trong `.env` có khớp với mật khẩu đã lưu không. |
 | Chứng chỉ sắp hết hạn | Chạy `sudo docker logs --tail 100 edge-caddy` để xem Caddy có lỗi gia hạn không (DNS sai, cổng 80 bị chặn?). |
 | Issue "Sự cố: …" trên GitHub | Thử SSH vào VM. Không SSH được thì vào Oracle Cloud Console xem VM có đang chạy không (khởi động lại nếu cần). |
