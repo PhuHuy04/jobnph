@@ -86,6 +86,8 @@ sudo /opt/jobnph/infra/scripts/ops.sh metrics 288     # CPU/RAM/ổ đĩa 24 gi�
    - Caddy thử lại tới 10 giây (`lb_try_duration`).
 5. Container mới **không khỏe** thì nó bị xóa, container cũ vẫn chạy, `.env` được trả về image cũ và deploy báo lỗi. Người dùng không thấy gì.
 
+File JS/CSS của các bản trước được giữ 30 ngày trong volume `web-assets`. Vì vậy tab mở từ trước khi deploy vẫn chuyển trang được, và trong lúc thay container, container cũ vẫn phục vụ được file của bản mới (và ngược lại). Nếu một tab vẫn thiếu file, trang tự tải lại một lần để lấy bản mới.
+
 Trong vài giây chạy song song cần biết thêm 3 điều:
 
 - Kết nối realtime (Socket.IO) tới container cũ bị ngắt khi nó tắt, và trình duyệt tự kết nối lại sau 1–2 giây. Thông báo phát ra đúng trong khoảng đó vẫn nằm trong danh sách thông báo (lưu ở CSDL), chỉ không bật lên tức thì.

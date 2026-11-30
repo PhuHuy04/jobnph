@@ -109,6 +109,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   active item in view; dashboard stat cards use two columns on phones.
 
 ### Fixed
+- Tabs opened before a deploy no longer break when navigating: the web container keeps JS/CSS files of previous builds
+  (30 days) in a shared volume and serves them as a fallback, which also covers the few seconds where old and new
+  containers run side by side. A missing chunk triggers one automatic reload (online) or a clear "offline, page not
+  downloaded yet" message instead of the generic error page.
 - Pages scrolled sideways on phones (home, job search, job detail, company detail, applicant
   detail) because grid columns could not shrink below long text such as company names and emails.
 - Long job titles, emails and websites now wrap instead of pushing content off-screen.
