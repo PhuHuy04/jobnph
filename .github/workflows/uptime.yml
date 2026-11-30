@@ -70,6 +70,7 @@ jobs:
           gh label create incident --color B60205 --description "Sự cố production (tự động)" 2>/dev/null || true
           open=$(gh issue list --label incident --state open --json number --jq '.[0].number // empty')
           if [ "$DOWN" = true ]; then
+            # shellcheck disable=SC2016  # dấu ` là định dạng Markdown, không phải lệnh
             body=$(printf '**%s** (giờ VN) — kiểm tra từ bên ngoài thất bại:\n\n%s\n\nRun: %s\n\nXem trên VM: `sudo /opt/jobnph/infra/scripts/ops.sh status`' "$now" "$(cat problems.md)" "$RUN_URL")
             if [ -n "$open" ]; then
               gh issue comment "$open" --body "$body"
