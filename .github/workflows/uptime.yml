@@ -1,0 +1,82 @@
+# Giám sát từ BÊN NGOÀI máy chủ: 15 phút/lần kiểm tra https://jobnph.click như một người dùng thật.
+# (monitor.sh trên VM không báo được khi cả VM chết, mất mạng hay hết hạn tên miền — cái này thì có.)
+#
+#   Lỗi   → mở issue "Sự cố: ..." (nhãn incident) → GitHub gửi email/thông báo cho chủ repo.
+#           Lỗi kéo dài → chỉ bình luận cập nhật vào issue đang mở (không mở issue mới).
+#   Hết lỗi → bình luận "đã ổn" và đóng issue.
+# Chạy tay: Actions → Uptime → Run workflow.
+# Lưu ý: GitHub tạm dừng lịch chạy nếu repo không có hoạt động nào trong 60 ngày.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'   # tránh phút 0: giờ chẵn GitHub hay xếp hàng chậm
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+env:
+  DOMAIN: jobnph.click
+  CERT_MIN_DAYS: 14
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Kiểm tra web
+        id: probe
+        run: |
+          problems=()
+          # Thử lại vài lần để một lần mạng chập chờn không thành báo động giả.
+          health=$(curl -fsS --max-time 15 --retry 3 --retry-delay 10 --retry-all-errors "https://$DOMAIN/api/v1/health" 2>&1) \
+            || problems+=("API không trả lời: $health")
+          echo "$health" | grep -q '"status":"ok"' || problems+=("Health không phải ok: ${health:0:200}")
+          code=$(curl -s -o page.html -w '%{http_code}' --max-time 15 --retry 3 --retry-delay 10 --retry-all-errors "https://$DOMAIN/viec-lam")
+          [ "$code" = 200 ] || problems+=("Trang /viec-lam trả HTTP $code")
+          grep -q '<div id="root">' page.html || problems+=("Trang /viec-lam không phải trang React")
+          end=$(echo | openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+          if [ -n "$end" ]; then
+            days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+            [ "$days" -ge "$CERT_MIN_DAYS" ] || problems+=("Chứng chỉ HTTPS còn $days ngày")
+          else
+            problems+=("Không đọc được chứng chỉ HTTPS")
+          fi
+          version=$(echo "$health" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+          echo "version=${version:-?}" >> "$GITHUB_OUTPUT"
+          if [ ${#problems[@]} -gt 0 ]; then
+            printf -- '- %s\n' "${problems[@]}" > problems.md
+            cat problems.md
+            echo "down=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "OK — phiên bản ${version:-?}, chứng chỉ còn ${days} ngày"
+            echo "down=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mở / cập nhật / đóng issue sự cố
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          DOWN: ${{ steps.probe.outputs.down }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          now=$(TZ=Asia/Ho_Chi_Minh date '+%H:%M %d/%m/%Y')
+          gh label create incident --color B60205 --description "Sự cố production (tự động)" 2>/dev/null || true
+          open=$(gh issue list --label incident --state open --json number --jq '.[0].number // empty')
+          if [ "$DOWN" = true ]; then
+            body=$(printf '**%s** (giờ VN) — kiểm tra từ bên ngoài thất bại:\n\n%s\n\nRun: %s\n\nXem trên VM: `sudo /opt/jobnph/infra/scripts/ops.sh status`' "$now" "$(cat problems.md)" "$RUN_URL")
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "$body"
+            else
+              gh issue create --label incident --title "Sự cố: $DOMAIN không hoạt động bình thường" --body "$body"
+            fi
+            exit 1   # run đỏ → GitHub cũng gửi email báo workflow lỗi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "✅ Đã ổn trở lại lúc $now (giờ VN). Run: $RUN_URL"
+          fi
