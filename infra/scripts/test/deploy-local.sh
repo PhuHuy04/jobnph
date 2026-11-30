@@ -11,6 +11,8 @@
 #  12) monitor.sh: phát hiện dịch vụ chết → cảnh báo; hồi phục → báo đã ổn; ops.sh chạy được
 #   5b) deploy lần 2 KHÔNG gián đoạn: gọi web liên tục trong lúc thay container → không request nào lỗi
 #  13) image mới hỏng → deploy dừng, bản cũ vẫn phục vụ không gián đoạn, .env trả về bản cũ
+#  14) sao lưu: bản trên VM + kho S3 (mã hóa), kiểm tra khôi phục, sai mật khẩu bị phát hiện,
+#      từ chối đẩy bản chưa mã hóa, tải từ kho về + khôi phục thật trả lại đúng dữ liệu
 # Dùng: API_IMAGE=... WEB_IMAGE=... infra/scripts/test/deploy-local.sh
 #       (EDGE_REPO / EDGE_REF: lấy cổng vào từ repo/nhánh khác)
 # shellcheck disable=SC2016  # các lệnh sh -c '...' cố ý để biến mở rộng bên trong
@@ -35,8 +37,12 @@ pass() { printf '  ✓ %s\n' "$*"; }
 failed_names=()
 fail() { printf '  ✗ %s\n' "$*"; fails=$((fails + 1)); failed_names+=("$*"); }
 check() { local name=$1; shift; if "$@"; then pass "$name"; else fail "$name"; fi; }
+# Chờ health (giống deploy.sh): wait_health <url> [tham số curl]
+wait_health() { local url=$1; shift; for _ in $(seq 1 60); do curl -fsS --max-time 5 "$@" "$url" 2>/dev/null | grep -q '"status":"ok"' && return 0; sleep 2; done; return 1; }
 ec() { docker compose -p edge -f "$EDGE_HOME/edge/docker-compose.yml" "$@"; }
 cleanup() {
+  docker rm -f jobnph-s3test >/dev/null 2>&1 || true
+  docker network rm jobnph-s3test >/dev/null 2>&1 || true
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   ec down -v >/dev/null 2>&1 || true
   docker network rm edge >/dev/null 2>&1 || true
@@ -196,6 +202,58 @@ check "đang deploy → monitor bỏ qua lượt kiểm tra" sh -c 'flock "$1/.d
 check "ops.sh status chạy được" sh -c '"$1/infra/scripts/ops.sh" status > "$1/ops-status.txt" 2>&1 && grep -q "phiên bản" "$1/ops-status.txt"' _ "$APP_DIR"
 check "ops.sh errors chạy được" sh -c '"$1/infra/scripts/ops.sh" errors 1h >/dev/null 2>&1' _ "$APP_DIR"
 check "ops.sh không in bí mật" sh -c '! grep -qF "$(grep ^POSTGRES_PASSWORD= "$1/.env" | cut -d= -f2-)" "$1/ops-status.txt"' _ "$APP_DIR"
+
+echo "== 14. Sao lưu: VM + kho ngoài (mã hóa), kiểm tra khôi phục, khôi phục thật =="
+# Kho S3 giả: chính rclone đóng vai máy chủ S3 (thư mục con = bucket), trong một mạng Docker riêng.
+docker network create jobnph-s3test >/dev/null
+docker run -d --name jobnph-s3test --network jobnph-s3test "$RCLONE_IMAGE" \
+  serve s3 /data --addr :9000 --auth-key ciaccess,cisecretkey123 >/dev/null
+docker exec jobnph-s3test mkdir -p /data/ci-backups
+export RCLONE_DOCKER_NETWORK=jobnph-s3test ALERT_DRY_RUN=1 ALERT_DRY_RUN_FILE="$APP_DIR/alert.txt"
+set_env BACKUP_S3_ENDPOINT http://jobnph-s3test:9000
+set_env BACKUP_S3_REGION us-east-1
+set_env BACKUP_S3_BUCKET ci-backups
+set_env BACKUP_S3_ACCESS_KEY ciaccess
+set_env BACKUP_S3_SECRET_KEY cisecretkey123
+set_env BACKUP_PASSPHRASE 'ci backup passphrase'
+for _ in $(seq 1 30); do rclone_run lsf offsite:ci-backups >/dev/null 2>&1 && break; sleep 1; done
+remote_ls() { docker exec jobnph-s3test sh -c 'ls /data/ci-backups/jobnph 2>/dev/null'; }
+psql_q() { dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -tAc \"$1\""; }
+admin_name=$(psql_q "select full_name from users where email='admin@jobnph.local'")
+
+if "$APP_DIR/infra/scripts/backup.sh" > "$APP_DIR/backup1.log" 2>&1; then pass "backup.sh exit 0"; else cat "$APP_DIR/backup1.log"; fail "backup.sh lỗi"; fi
+check "có bản CSDL + upload trên VM" sh -c 'ls "$1"/backups/db-*.dump "$1"/backups/uploads-*.tar.gz >/dev/null' _ "$APP_DIR"
+check "kho ngoài có bản CSDL + upload (.enc)" sh -c 'printf "%s" "$1" | grep -q "^db-.*\.dump\.enc$" && printf "%s" "$1" | grep -q "^uploads-.*\.tar\.gz\.enc$"' _ "$(remote_ls)"
+remote_db=$(remote_ls | grep '^db-' | tail -1)
+check "bản trên kho đã mã hóa (không phải PGDMP)" test "$(docker exec jobnph-s3test head -c 8 "/data/ci-backups/jobnph/$remote_db")" = "Salted__"
+check "ghi dấu đẩy kho thành công (.offsite-ok)" test -f "$APP_DIR/backups/.offsite-ok"
+check "log sao lưu không lộ mật khẩu/khóa" sh -c '! grep -qE "ci backup passphrase|cisecretkey123" "$1"/backup1.log' _ "$APP_DIR"
+
+if "$APP_DIR/infra/scripts/verify-backup.sh" > "$APP_DIR/verify1.log" 2>&1; then pass "verify-backup.sh (từ kho ngoài) exit 0"; else cat "$APP_DIR/verify1.log"; fail "verify-backup.sh lỗi"; fi
+check "kết quả kiểm tra: khôi phục từ kho, có user" grep -qE "\(remote\): [0-9]+ migration, [1-9][0-9]* user" "$APP_DIR/backups/.verify-ok"
+check "verify-backup.sh --local exit 0" "$APP_DIR/infra/scripts/verify-backup.sh" --local
+check "không còn container Postgres tạm" test -z "$(docker ps -aq --filter name=jobnph-verify-)"
+
+rm -f "$APP_DIR/alert.txt"
+set_env BACKUP_PASSPHRASE 'sai mat khau'
+if "$APP_DIR/infra/scripts/verify-backup.sh" > "$APP_DIR/verify2.log" 2>&1; then fail "sai mật khẩu mà verify vẫn đạt"; else pass "sai mật khẩu → verify thất bại"; fi
+check "sai mật khẩu → có email cảnh báo" grep -q "KHÔNG khôi phục được" "$APP_DIR/alert.txt"
+set_env BACKUP_PASSPHRASE ''
+rm -f "$APP_DIR/alert.txt"
+if "$APP_DIR/infra/scripts/backup.sh" > "$APP_DIR/backup2.log" 2>&1; then fail "thiếu mật khẩu mà vẫn đẩy kho"; else pass "thiếu BACKUP_PASSPHRASE → từ chối đẩy bản chưa mã hóa"; fi
+check "từ chối → có email cảnh báo" test -s "$APP_DIR/alert.txt"
+check "không có file chưa mã hóa nào trên kho" sh -c '! printf "%s" "$1" | grep -qvE "\.enc$"' _ "$(remote_ls)"
+set_env BACKUP_PASSPHRASE 'ci backup passphrase'
+
+psql_q "update users set full_name='DA BI SUA' where email='admin@jobnph.local'" >/dev/null
+mapfile -t fetched < <("$APP_DIR/infra/scripts/fetch-backup.sh" latest 2>"$APP_DIR/fetch.log")
+check "fetch-backup.sh tải + giải mã được (${#fetched[@]} file)" test "${#fetched[@]}" = 2
+if FORCE=1 "$APP_DIR/infra/scripts/restore.sh" "${fetched[@]}" > "$APP_DIR/restore.log" 2>&1; then pass "restore.sh exit 0"; else cat "$APP_DIR/restore.log"; fail "restore.sh lỗi"; fi
+check "khôi phục trả lại đúng dữ liệu (tên admin)" test "$(psql_q "select full_name from users where email='admin@jobnph.local'")" = "$admin_name"
+dc up -d --wait --no-deps api web >/dev/null 2>&1 || true
+check "health ok sau khôi phục" wait_health https://localhost/api/v1/health -k
+rm -f "$APP_DIR/alert.txt"
+if mon; then pass "monitor: không có vấn đề sao lưu"; else fail "monitor báo: $(cat "$APP_DIR/monitor/problems")"; fi
 
 echo "== 13. Image mới hỏng → giữ nguyên bản cũ, không gián đoạn =="
 # Image web "hỏng": Nginx chạy nhưng healthcheck không bao giờ đạt.

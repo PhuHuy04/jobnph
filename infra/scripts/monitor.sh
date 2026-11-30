@@ -140,6 +140,21 @@ check_backup() {
   fi
   age_h=$(( ($(date +%s) - ${newest%.*}) / 3600 ))
   [ "$age_h" -ge "$BACKUP_MAX_AGE_H" ] && problem "backup" "Bản sao lưu CSDL mới nhất đã ${age_h} giờ tuổi (xem backups/backup.log)"
+
+  # Bản ngoài máy (nếu đã cấu hình): lần đẩy thành công gần nhất.
+  if [ -n "$(get_env BACKUP_S3_BUCKET)" ]; then
+    local ok="$APP_DIR/backups/.offsite-ok"
+    if [ ! -f "$ok" ] || [ $(( ($(date +%s) - $(stat -c %Y "$ok")) / 3600 )) -ge "$BACKUP_MAX_AGE_H" ]; then
+      problem "backup-offsite" "Chưa đẩy được bản sao lưu ra kho ngoài trong ${BACKUP_MAX_AGE_H} giờ qua (xem backups/backup.log)"
+    fi
+  fi
+  # Kiểm tra khôi phục hằng tuần (verify-backup.sh): quá 8 ngày chưa có lần đạt → báo.
+  local verified="$APP_DIR/backups/.verify-ok" vcron=/etc/cron.d/jobnph-verify-backup
+  if [ -f "$vcron" ] && [ $(($(date +%s) - $(stat -c %Y "$vcron"))) -gt $((8 * 86400)) ]; then
+    if [ ! -f "$verified" ] || [ $(( ($(date +%s) - $(stat -c %Y "$verified")) / 86400 )) -ge 8 ]; then
+      problem "backup-verify" "Hơn 8 ngày chưa có lần kiểm tra khôi phục bản sao lưu thành công (verify-backup.sh)"
+    fi
+  fi
 }
 
 # ---------- 5. Chứng chỉ HTTPS ----------

@@ -14,13 +14,15 @@
 #   SMTP_USER, SMTP_PASS           (Gmail gửi mail; thiếu thì web vẫn chạy nhưng không gửi được mail)
 #   SENTRY_DSN, SENTRY_DSN_WEB     (tùy chọn: theo dõi lỗi API / trình duyệt — xem docs/van-hanh.md)
 #   ALERT_EMAIL                    (tùy chọn: nơi nhận email cảnh báo của monitor.sh; mặc định SMTP_USER)
+#   BACKUP_S3_ENDPOINT, BACKUP_S3_REGION, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY,
+#   BACKUP_PASSPHRASE              (tùy chọn: sao lưu mã hóa ra Object Storage — xem docs/van-hanh.md)
 #   GHCR_USER, GHCR_TOKEN          (đăng nhập GHCR để kéo image)
 #   APP_DIR (mặc định /opt/jobnph), EDGE_HOME (mặc định /opt/nph-server)
 #   TLS_INTERNAL=1, SKIP_SYSTEM=1, PULL_POLICY=missing (dùng khi chạy thử trên CI: chứng chỉ tự ký của Caddy)
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-ALLOWED_KEYS=' API_IMAGE WEB_IMAGE DOMAIN SMTP_USER SMTP_PASS GHCR_USER GHCR_TOKEN SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL '
+ALLOWED_KEYS=' API_IMAGE WEB_IMAGE DOMAIN SMTP_USER SMTP_PASS GHCR_USER GHCR_TOKEN SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE '
 
 if [ "${1:-}" = "--env-stdin" ]; then
   # Đọc biến từ stdin để bí mật không nằm trên dòng lệnh (ps) hay trong file trên đĩa.
@@ -143,7 +145,8 @@ ENV
   fi
   # Tùy chọn: chỉ ghi khi được truyền vào (muốn tắt thì xóa dòng tương ứng trong .env trên VM).
   local key
-  for key in SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL; do
+  for key in SENTRY_DSN SENTRY_DSN_WEB ALERT_EMAIL BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET \
+    BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY BACKUP_PASSPHRASE; do
     if [ -n "${!key:-}" ]; then set_env "$key" "${!key}"; fi
   done
   if [ -z "$(get_env SMTP_PASS)" ]; then
@@ -333,6 +336,8 @@ main() {
 install_cron() {
   write_cron jobnph-backup \
     "30 19 * * * root APP_DIR=$APP_DIR $APP_DIR/infra/scripts/backup.sh >> $APP_DIR/backups/backup.log 2>&1"   # 02:30 VN
+  write_cron jobnph-verify-backup \
+    "30 20 * * 6 root APP_DIR=$APP_DIR $APP_DIR/infra/scripts/verify-backup.sh >> $APP_DIR/backups/backup.log 2>&1"   # CN 03:30 VN
   mkdir -p "$APP_DIR/monitor"
   write_cron jobnph-monitor \
     "*/5 * * * * root APP_DIR=$APP_DIR $APP_DIR/infra/scripts/monitor.sh >> $APP_DIR/monitor/cron.log 2>&1"
