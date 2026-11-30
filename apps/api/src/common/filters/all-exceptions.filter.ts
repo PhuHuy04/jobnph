@@ -22,7 +22,7 @@ const DEFAULT_MESSAGES: Record<number, string> = {
   403: 'Bạn không có quyền thực hiện thao tác này',
   404: 'Không tìm thấy',
   409: 'Xung đột dữ liệu',
-  413: 'Dữ liệu gửi lên quá lớn',
+  413: 'Dữ liệu gửi lên quá lớn (ảnh tối đa 2 MB, CV tối đa 5 MB)',
   500: 'Lỗi hệ thống',
   429: 'Bạn thao tác quá nhanh, vui lòng thử lại sau',
 };

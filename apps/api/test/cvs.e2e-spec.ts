@@ -35,11 +35,18 @@ describe('CV upload (e2e)', () => {
     expect(res.body.message).toBe('CV chỉ chấp nhận file PDF');
   });
 
-  it('file 6 MB → 400', async () => {
-    const big = Buffer.concat([pdfBuffer(), Buffer.alloc(6 * MB)]);
+  it('file 5,5 MB → 400 với giới hạn của CV', async () => {
+    const big = Buffer.concat([pdfBuffer(), Buffer.alloc(5.5 * MB)]);
     const res = await upload(cand, 'To', big);
     expect(res.status).toBe(400);
     expect(res.body.message).toBe('CV tối đa 5 MB');
+  });
+
+  it('file > 6 MB (vượt giới hạn cứng, bằng Nginx) → 413 tiếng Việt', async () => {
+    const huge = Buffer.concat([pdfBuffer(), Buffer.alloc(6 * MB)]);
+    const res = await upload(cand, 'To', huge);
+    expect(res.status).toBe(413);
+    expect(res.body.message).toContain('CV tối đa 5 MB');
   });
 
   it('thiếu tiêu đề → 400', async () => {

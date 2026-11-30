@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
-import { detectFileKind, IMAGE_KINDS, MB } from './file-type.js';
+import { CV_MAX_BYTES, detectFileKind, IMAGE_KINDS, IMAGE_MAX_BYTES, MB } from './file-type.js';
 
 /** Ảnh minh họa demo do seed tạo — xem database/seeds/demo-images. */
 export const isDemoAssetKey = (key: string) => /^(logo|cover|avatar)\/demo\//.test(key);
@@ -69,7 +69,7 @@ export class StorageService {
     if (!kind || !IMAGE_KINDS.includes(kind)) {
       throw new BadRequestException('Ảnh chỉ chấp nhận JPG, PNG, WebP');
     }
-    if (file.size > 2 * MB) throw new BadRequestException('Ảnh tối đa 2 MB');
+    if (file.size > IMAGE_MAX_BYTES) throw new BadRequestException(`Ảnh tối đa ${IMAGE_MAX_BYTES / MB} MB`);
     return this.save(file.buffer, folder, kind);
   }
 
@@ -77,7 +77,7 @@ export class StorageService {
   async savePdf(file: Express.Multer.File | undefined, folder: StorageFolder): Promise<string> {
     if (!file) throw new BadRequestException('Vui lòng chọn file CV');
     if (detectFileKind(file.buffer) !== 'pdf') throw new BadRequestException('CV chỉ chấp nhận file PDF');
-    if (file.size > 5 * MB) throw new BadRequestException('CV tối đa 5 MB');
+    if (file.size > CV_MAX_BYTES) throw new BadRequestException(`CV tối đa ${CV_MAX_BYTES / MB} MB`);
     return this.save(file.buffer, folder, 'pdf');
   }
 
