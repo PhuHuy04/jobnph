@@ -72,6 +72,9 @@ services:
       SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
       APP_VERSION: ${APP_VERSION:-}
+    volumes:
+      # File JS/CSS của các bản trước — tab cũ và lúc thay container không bị lỗi thiếu file.
+      - web-assets:/usr/share/nginx/html/_archive
     # Không có "ports": Caddy của cổng vào gọi vào qua mạng edge (reverse_proxy jobnph-web:80).
     networks:
       default:
@@ -101,3 +104,4 @@ networks:
 volumes:
   pgdata:
   uploads:
+  web-assets:
