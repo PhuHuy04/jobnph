@@ -20,11 +20,14 @@ export class MailService {
   private readonly from: string;
   /** Chỉ production mới chặn địa chỉ demo; dev/E2E dùng SMTP giả nên vẫn cần nhận mail của uv1@jobnph.local... */
   private readonly skipFake: boolean;
+  /** MAIL_DISABLED=true (môi trường staging): không gửi email thật nào, chỉ ghi log người nhận + tiêu đề. */
+  private readonly disabled: boolean;
 
   constructor(config: ConfigService) {
     this.from = config.get('MAIL_FROM', 'JobNPH <no-reply@jobnph.local>');
     this.skipFake = config.get('NODE_ENV') === 'production';
-    if (config.get('NODE_ENV') === 'test') {
+    this.disabled = String(config.get('MAIL_DISABLED') ?? 'false') === 'true';
+    if (config.get('NODE_ENV') === 'test' || this.disabled) {
       this.transporter = null;
     } else {
       const port = Number(config.get('SMTP_PORT', 1025));
@@ -40,6 +43,10 @@ export class MailService {
 
   /** Không bao giờ ném lỗi ra ngoài: lỗi gửi mail không được làm hỏng nghiệp vụ chính. */
   async send(input: MailInput): Promise<void> {
+    if (this.disabled) {
+      this.logger.log(`Gửi mail đang tắt (MAIL_DISABLED) — bỏ qua mail "${input.subject}"`);
+      return;
+    }
     if (!this.transporter) {
       this.outbox.push(input);
       return;
