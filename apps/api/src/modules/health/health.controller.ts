@@ -14,7 +14,8 @@ export class HealthController {
   @Get()
   async check() {
     await this.ds.query('SELECT 1');
-    return { status: 'ok', db: 'up' };
+    // version: commit đang chạy (deploy.sh ghi APP_VERSION) → biết ngay bản nào đang phục vụ, kể cả sau rollback.
+    return { status: 'ok', db: 'up', version: process.env.APP_VERSION || 'dev' };
   }
 
   /** Chỉ bật khi NODE_ENV=test — để test ValidationPipe toàn cục. */

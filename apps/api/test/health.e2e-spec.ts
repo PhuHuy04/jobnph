@@ -15,7 +15,7 @@ describe('Health & cấu hình toàn cục (e2e)', () => {
   it('GET /api/v1/health → 200 ok, db up', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', db: 'up' });
+    expect(res.body).toEqual({ status: 'ok', db: 'up', version: process.env.APP_VERSION || 'dev' });
   });
 
   it('route không tồn tại → 404 đúng định dạng lỗi', async () => {

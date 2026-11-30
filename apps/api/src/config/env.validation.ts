@@ -59,6 +59,11 @@ export const envValidationSchema = Joi.object({
   SMTP_PASS: Joi.string().allow('').optional(),
   MAIL_FROM: Joi.string().default('JobNPH <no-reply@jobnph.local>'),
   DEMO_LOCK: Joi.boolean().default(false),
+  // Theo dõi lỗi (tùy chọn). Để trống = tắt.
+  SENTRY_DSN: Joi.string().uri({ scheme: ['https'] }).allow('').optional(),
+  SENTRY_ENVIRONMENT: Joi.string().allow('').optional(),
+  // Mã commit của image đang chạy — deploy.sh ghi vào .env.
+  APP_VERSION: Joi.string().allow('').optional(),
   ADMIN_EMAIL: Joi.string().email({ tlds: { allow: false } }).default('admin@jobnph.local'),
   ADMIN_PASSWORD: Joi.string()
     .min(8)
